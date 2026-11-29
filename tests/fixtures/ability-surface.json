@@ -1,0 +1,162 @@
+{
+    "rss-chat-routing/get-route": {
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "post_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "required": [
+                "post_id"
+            ],
+            "additionalProperties": false
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "post_id": {
+                    "type": "integer"
+                },
+                "send": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "ineligible",
+                        "override-exclude",
+                        "override-include",
+                        "legacy-all",
+                        "opt-out-default",
+                        "opt-in-default",
+                        "needs-choice",
+                        "format-default",
+                        "kind-default",
+                        "no-match"
+                    ]
+                },
+                "override": {
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "include",
+                        "exclude"
+                    ]
+                },
+                "send_mode": {
+                    "type": "string"
+                },
+                "default_format": {
+                    "type": "string"
+                },
+                "default_kind": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "post_id",
+                "send",
+                "reason",
+                "override",
+                "send_mode",
+                "default_format",
+                "default_kind"
+            ],
+            "additionalProperties": false
+        },
+        "readonly": true,
+        "show_in_rest": true,
+        "mcp_public": true
+    },
+    "rss-chat-routing/set-route": {
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "post_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "route": {
+                    "type": "string",
+                    "enum": [
+                        "inherit",
+                        "include",
+                        "exclude"
+                    ]
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "default": true
+                }
+            },
+            "required": [
+                "post_id",
+                "route"
+            ],
+            "additionalProperties": false
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "post_id": {
+                    "type": "integer"
+                },
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "written": {
+                    "type": "boolean"
+                },
+                "override_before": {
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "include",
+                        "exclude"
+                    ]
+                },
+                "override_after": {
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "include",
+                        "exclude"
+                    ]
+                },
+                "send_after": {
+                    "type": "boolean"
+                },
+                "reason_after": {
+                    "type": "string",
+                    "enum": [
+                        "ineligible",
+                        "override-exclude",
+                        "override-include",
+                        "legacy-all",
+                        "opt-out-default",
+                        "opt-in-default",
+                        "needs-choice",
+                        "format-default",
+                        "kind-default",
+                        "no-match"
+                    ]
+                }
+            },
+            "required": [
+                "post_id",
+                "dry_run",
+                "written",
+                "override_before",
+                "override_after",
+                "send_after",
+                "reason_after"
+            ],
+            "additionalProperties": false
+        },
+        "readonly": false,
+        "show_in_rest": true,
+        "mcp_public": false
+    }
+}
