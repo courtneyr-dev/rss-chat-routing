@@ -60,9 +60,20 @@ class Test_Abilities extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Skip a test that needs the Abilities API, which WordPress 6.9 added.
+	 */
+	private function require_abilities_api() {
+		if ( ! \function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'The Abilities API (wp_get_ability) needs WordPress 6.9 or later.' );
+		}
+	}
+
+	/**
 	 * Both abilities and their category register with the frozen metadata.
 	 */
 	public function test_registers_category_and_two_abilities() {
+		$this->require_abilities_api();
+
 		$category = \wp_get_ability_category( Abilities::CATEGORY );
 		$this->assertInstanceOf( '\WP_Ability_Category', $category );
 		$this->assertSame( 'RSS Chat Routing', $category->get_label() );
@@ -127,6 +138,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * The switch uses the plugin settings group and remains private from REST.
 	 */
 	public function test_registers_set_route_switch_default_off() {
+		$this->require_abilities_api();
+
 		$settings = \get_registered_settings();
 
 		$this->assertArrayHasKey( Abilities::OPTION_SET_ROUTE, $settings );
@@ -142,6 +155,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * draft, and administrators can edit it too.
 	 */
 	public function test_permission_matrix_uses_edit_post_on_an_existing_post() {
+		$this->require_abilities_api();
+
 		$contributor = self::factory()->user->create( array( 'role' => 'contributor' ) );
 		$post_id     = self::factory()->post->create(
 			array(
@@ -217,6 +232,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * The read ability returns the canonical decision, override, and settings.
 	 */
 	public function test_get_route_executes_with_schema_valid_output() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
@@ -253,6 +270,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * The omitted dry_run input defaults to true and leaves the meta unchanged.
 	 */
 	public function test_set_route_dry_run_leaves_meta_unchanged() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
@@ -287,6 +306,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * An enabled inherit write deletes the stored override without publishing.
 	 */
 	public function test_set_route_inherit_removes_meta_without_http() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
@@ -322,6 +343,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * Core rejects values outside both input schemas before execution.
 	 */
 	public function test_input_validation_rejects_invalid_values() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
@@ -348,6 +371,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * An enabled include or exclude write stores the meta without publishing.
 	 */
 	public function test_set_route_exclude_writes_meta_without_http() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 
@@ -382,6 +407,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * A string "false" dry_run is read as false, and "true" as a dry run.
 	 */
 	public function test_set_route_reads_string_dry_run_values() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		$set           = \wp_get_ability( 'rss-chat-routing/set-route' );
@@ -449,6 +476,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * users' posts fail for a contributor, and a denied execute writes nothing.
 	 */
 	public function test_permission_rejects_non_posts_and_denied_execute_writes_nothing() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$contributor   = self::factory()->user->create( array( 'role' => 'contributor' ) );
 		$subscriber    = self::factory()->user->create( array( 'role' => 'subscriber' ) );
@@ -514,6 +543,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * input validation.
 	 */
 	public function test_set_route_rejects_missing_and_extra_properties() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$post_id       = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		$set           = \wp_get_ability( 'rss-chat-routing/set-route' );
@@ -548,6 +579,8 @@ class Test_Abilities extends \WP_UnitTestCase {
 	 * The settings screen renders the named, off-by-default native checkbox.
 	 */
 	public function test_settings_screen_renders_agent_abilities_checkbox() {
+		$this->require_abilities_api();
+
 		$administrator = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		\wp_set_current_user( $administrator );
 
