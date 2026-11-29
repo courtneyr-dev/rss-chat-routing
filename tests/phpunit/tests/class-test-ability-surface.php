@@ -187,8 +187,9 @@ class Test_Ability_Surface extends \WP_UnitTestCase {
 
 	/**
 	 * Each ability allows and denies exactly the roles in MATRIX, over
-	 * `check_permissions()` and the REST run endpoint. Writes run over REST
-	 * only for denied roles, so nothing is stored.
+	 * `check_permissions()` and the REST run endpoint. A role allowed to
+	 * write sends a dry run and must get a 200 dry-run result; a denied role
+	 * sends a real write and must be refused. Nothing is stored either way.
 	 */
 	public function test_role_matrix_php_and_rest() {
 		$this->require_abilities_rest();
@@ -220,15 +221,17 @@ class Test_Ability_Surface extends \WP_UnitTestCase {
 
 					$this->assertSame( $expected, $this->php_allows( $ability, $input ), $label . ' (PHP)' );
 
-					if ( $expected && ! $readonly ) {
-						// A write the role may perform: not executed, so nothing mutates.
-						continue;
-					}
-
-					$response = $this->rest_run( $name, $input, $readonly );
+					// A write the role may perform runs as a dry run.
+					$run      = $expected && ! $readonly ? $this->input_for( $name, $posts[ $post_key ], true ) : $input;
+					$response = $this->rest_run( $name, $run, $readonly );
 					if ( $expected ) {
 						$this->assertSame( 200, $response->get_status(), $label . ' (REST)' );
-						$this->assertSame( $ability->execute( $input ), $response->get_data(), $label . ' (REST result matches PHP)' );
+						$this->assertSame( $ability->execute( $run ), $response->get_data(), $label . ' (REST result matches PHP)' );
+						if ( ! $readonly ) {
+							$this->assertTrue( $response->get_data()['dry_run'], $label . ' (REST dry run)' );
+							$this->assertFalse( $response->get_data()['written'], $label . ' (REST dry run wrote nothing)' );
+							$this->assertSame( '', (string) \get_post_meta( $posts[ $post_key ], Rules::META_KEY, true ), $label . ' (REST dry run stored no route)' );
+						}
 					} else {
 						$this->assertSame( 0 === $users[ $role ] ? 401 : 403, $response->get_status(), $label . ' (REST)' );
 					}
@@ -237,14 +240,17 @@ class Test_Ability_Surface extends \WP_UnitTestCase {
 		}
 
 		foreach ( $posts as $post_id ) {
-			$this->assertSame( '', (string) \get_post_meta( $post_id, Rules::META_KEY, true ), 'A denied write stored a route.' );
+			$this->assertSame( '', (string) \get_post_meta( $post_id, Rules::META_KEY, true ), 'A write stored a route.' );
 		}
 		$this->assertSame( 0, $this->http_requests );
 	}
 
 	/**
-	 * No stored secret appears in any readonly ability result, REST response,
-	 * schema, meta, label or description, for any role.
+	 * No stored secret appears in any ability result, error (every code,
+	 * message and data), REST response (status, headers, body), discovery
+	 * response, schema, meta, label, description or _doing_it_wrong()
+	 * notice, for any role, with set-route switched off and switched on.
+	 * Writes run as dry runs.
 	 */
 	public function test_no_secret_canary_leaks() {
 		$this->require_abilities_rest();
@@ -280,45 +286,102 @@ class Test_Ability_Surface extends \WP_UnitTestCase {
 			list( $plain, $item )                             = \WP_Application_Passwords::create_new_application_password( $users[ $role ], array( 'name' => 'canary' ) );
 			$canaries[ 'application password ' . $role ]      = $plain;
 			$canaries[ 'application password hash ' . $role ] = $item['password'];
-			$canaries[ 'session token ' . $role ]             = \WP_Session_Tokens::get_instance( $users[ $role ] )->create( time() + HOUR_IN_SECONDS );
+			$token                                = \WP_Session_Tokens::get_instance( $users[ $role ] )->create( time() + HOUR_IN_SECONDS );
+			$canaries[ 'session token ' . $role ] = $token;
+			// Core stores the session under hash( 'sha256', $token ), class-wp-session-tokens.php.
+			$canaries[ 'session verifier ' . $role ] = \hash( 'sha256', $token );
+			$this->assertArrayHasKey( $canaries[ 'session verifier ' . $role ], (array) \get_user_meta( $users[ $role ], 'session_tokens', true ), 'The session verifier is the stored key.' );
 		}
 
 		$haystacks = array();
-		$readonly  = 0;
 		foreach ( $this->own_abilities() as $name => $ability ) {
-			$haystacks[] = \wp_json_encode( array( $ability->get_label(), $ability->get_description(), $ability->get_input_schema(), $ability->get_output_schema(), $ability->get_meta() ) );
+			$haystacks[ $name . ' definition' ] = \wp_json_encode( array( $ability->get_label(), $ability->get_description(), $ability->get_input_schema(), $ability->get_output_schema(), $ability->get_meta() ) );
+		}
 
-			if ( true !== ( $ability->get_meta()['annotations']['readonly'] ?? null ) ) {
-				continue;
+		// Core reports a permission WP_Error through _doing_it_wrong(); scan those too.
+		$notices = array();
+		$capture = static function ( $function_name, $message ) use ( &$notices ) {
+			$notices[] = $function_name . ' ' . $message;
+		};
+		\add_action( 'doing_it_wrong_run', $capture, 10, 2 );
+		$this->setExpectedIncorrectUsage( 'WP_Ability::execute' );
+
+		$dry_runs = 0;
+		foreach ( array(
+			'off' => false,
+			'on'  => true,
+		) as $state => $enabled ) {
+			\delete_option( Abilities::OPTION_SET_ROUTE );
+			if ( $enabled ) {
+				\update_option( Abilities::OPTION_SET_ROUTE, true );
 			}
-			++$readonly;
-
 			foreach ( self::ROLES as $role ) {
 				\wp_set_current_user( $users[ $role ] );
-				foreach ( $posts as $post_id ) {
-					$input       = $this->input_for( $name, $post_id );
-					$result      = $ability->execute( $input );
-					$haystacks[] = \wp_json_encode( \is_wp_error( $result ) ? $result->get_error_messages() : $result );
-					$response    = $this->rest_run( $name, $input, true );
-					$haystacks[] = \wp_json_encode( array( $response->get_status(), $response->get_headers(), $response->get_data() ) );
+				$haystacks[ "REST list as {$role} switch={$state}" ] = $this->response_blob( \rest_do_request( new \WP_REST_Request( 'GET', '/wp-abilities/v1/abilities' ) ) );
+
+				foreach ( $this->own_abilities() as $name => $ability ) {
+					$readonly                         = true === ( $ability->get_meta()['annotations']['readonly'] ?? null );
+					$where                            = "{$name} as {$role} switch={$state}";
+					$haystacks[ "REST get {$where}" ] = $this->response_blob( \rest_do_request( new \WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name ) ) );
+
+					foreach ( $posts as $post_key => $post_id ) {
+						$input                                       = $this->input_for( $name, $post_id, true );
+						$result                                      = $ability->execute( $input );
+						$haystacks[ "PHP {$where} on {$post_key}" ]  = \wp_json_encode( $this->flatten( $result ) );
+						$response                                    = $this->rest_run( $name, $input, $readonly );
+						$haystacks[ "REST {$where} on {$post_key}" ] = $this->response_blob( $response );
+						if ( ! $readonly && \is_array( $result ) && 200 === $response->get_status() ) {
+							++$dry_runs;
+						}
+					}
 				}
 			}
 		}
 
-		\wp_set_current_user( $users['administrator'] );
-		$list        = \rest_do_request( new \WP_REST_Request( 'GET', '/wp-abilities/v1/abilities' ) );
-		$haystacks[] = \wp_json_encode( $list->get_data() );
-		foreach ( \array_keys( $this->own_abilities() ) as $name ) {
-			$haystacks[] = \wp_json_encode( \rest_do_request( new \WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name ) )->get_data() );
+		\remove_action( 'doing_it_wrong_run', $capture, 10 );
+		$haystacks['_doing_it_wrong notices'] = \implode( "\n", $notices );
+
+		// Switched on: author on its three posts, editor and administrator on all four.
+		$this->assertSame( 11, $dry_runs, 'set-route must dry-run for every allowed role and post in both channels.' );
+		foreach ( $posts as $post_id ) {
+			$this->assertSame( '', (string) \get_post_meta( $post_id, Rules::META_KEY, true ), 'A dry run stored a route.' );
 		}
 
-		$this->assertGreaterThan( 0, $readonly, 'No readonly ability was run.' );
-		$haystack = \implode( "\n", $haystacks );
 		foreach ( $canaries as $label => $value ) {
 			$this->assertNotEmpty( $value, 'Canary ' . $label . ' was not seeded.' );
-			$this->assertFalse( false !== \strpos( $haystack, $value ), 'Canary "' . $label . '" leaked into ability output.' );
+			foreach ( $haystacks as $where => $haystack ) {
+				$this->assertFalse( false !== \strpos( (string) $haystack, $value ), 'Canary "' . $label . '" leaked in ' . $where . '.' );
+			}
 		}
 		$this->assertSame( 0, $this->http_requests );
+	}
+
+	/**
+	 * A WP_Error as plain data, every code with its messages and data.
+	 *
+	 * @param mixed $result Ability result.
+	 * @return mixed
+	 */
+	private function flatten( $result ) {
+		if ( ! \is_wp_error( $result ) ) {
+			return $result;
+		}
+		$errors = array();
+		foreach ( $result->get_error_codes() as $code ) {
+			$errors[] = array( $code, $result->get_error_messages( $code ), $result->get_all_error_data( $code ) );
+		}
+
+		return $errors;
+	}
+
+	/**
+	 * A REST response as a client sees it: status, headers and body.
+	 *
+	 * @param \WP_REST_Response $response Response.
+	 * @return string
+	 */
+	private function response_blob( $response ) {
+		return \wp_json_encode( array( $response->get_status(), $response->get_headers(), \rest_get_server()->response_to_data( $response, false ) ) );
 	}
 
 	/**
@@ -339,21 +402,22 @@ class Test_Ability_Surface extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A schema-valid input for an ability. set-route asks for a real write
-	 * (`dry_run` false) so a wrongly allowed REST call would show up as stored
-	 * meta.
+	 * A schema-valid input for an ability. By default set-route asks for a
+	 * real write (`dry_run` false) so a wrongly allowed REST call would show
+	 * up as stored meta.
 	 *
 	 * @param string $name    Ability name.
 	 * @param int    $post_id Post ID.
+	 * @param bool   $dry_run Whether set-route asks for a dry run.
 	 * @return array
 	 */
-	private function input_for( $name, $post_id ) {
+	private function input_for( $name, $post_id, $dry_run = false ) {
 		$inputs = array(
 			'rss-chat-routing/get-route' => array( 'post_id' => $post_id ),
 			'rss-chat-routing/set-route' => array(
 				'post_id' => $post_id,
 				'route'   => 'exclude',
-				'dry_run' => false,
+				'dry_run' => $dry_run,
 			),
 		);
 		$this->assertArrayHasKey( $name, $inputs, 'Add an input for ' . $name . '.' );
