@@ -99,11 +99,14 @@ class Test_Admin_Review extends WP_UnitTestCase {
 		$this->assertSame( 1, $nav->length, 'the preview paginates 21 posts' );
 		$this->assertSame( 1, $xpath->query( './/*[contains(concat(" ", @class, " "), " tablenav-pages ")]', $nav->item( 0 ) )->length, 'pagination sits in tablenav-pages' );
 
+		// Links get core's .button sizing; the current page gets core's
+		// .tablenav-pages-navspan sizing. Both are 30px in list-tables.css.
 		$targets = $xpath->query( './/a | .//*[@aria-current="page"]', $nav->item( 0 ) );
 		$this->assertGreaterThan( 1, $targets->length, 'page links rendered' );
 		foreach ( $targets as $target ) {
 			$label = trim( $target->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
-			$this->assertMatchesRegularExpression( '/(^|\s)button(\s|$)/', $target->getAttribute( 'class' ), 'core button sizing on ' . $label );
+			$token = $target->hasAttribute( 'aria-current' ) ? 'tablenav-pages-navspan' : 'button';
+			$this->assertContains( $token, $this->classes( $target ), "core {$token} sizing on {$label}" );
 		}
 	}
 
