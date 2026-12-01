@@ -244,8 +244,8 @@ class Test_Admin_Review extends WP_UnitTestCase {
 			);
 			return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
 		};
-		$x = $lum( $a );
-		$y = $lum( $b );
+		$x   = $lum( $a );
+		$y   = $lum( $b );
 		return ( max( $x, $y ) + 0.05 ) / ( min( $x, $y ) + 0.05 );
 	}
 }
