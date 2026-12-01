@@ -167,7 +167,8 @@ class Test_Admin_Review extends WP_UnitTestCase {
 	}
 
 	/**
-	 * RSS-02: the current page uses core's non-interactive pagination style.
+	 * RSS-02: the current page takes core's pagination sizing only. Not
+	 * `button disabled`, whose gray measures 2.17:1 on WordPress 6.6.
 	 */
 	public function test_current_page_is_not_styled_as_a_link() {
 		list( $xpath, $nav ) = $this->preview_nav( 41, 2 );
@@ -176,8 +177,75 @@ class Test_Admin_Review extends WP_UnitTestCase {
 		$this->assertSame( 1, $current->length, 'one current page' );
 		$el = $current->item( 0 );
 		$this->assertSame( 'span', $el->nodeName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
-		foreach ( array( 'tablenav-pages-navspan', 'button', 'disabled' ) as $token ) {
-			$this->assertContains( $token, $this->classes( $el ), "current page has {$token}" );
+		$this->assertFalse( $el->hasAttribute( 'href' ), 'the current page is not a link' );
+		$this->assertContains( 'tablenav-pages-navspan', $this->classes( $el ) );
+		$this->assertNotContains( 'button', $this->classes( $el ) );
+		$this->assertNotContains( 'disabled', $this->classes( $el ) );
+	}
+
+	/**
+	 * RSS-02: only interactive links get the button class.
+	 */
+	public function test_only_links_get_the_button_class() {
+		list( $xpath, $nav ) = $this->preview_nav( 141, 4 );
+
+		$buttons = $xpath->query( './/*[contains(concat(" ", @class, " "), " button ")]', $nav );
+		$this->assertGreaterThan( 2, $buttons->length, 'page links rendered' );
+		foreach ( $buttons as $el ) {
+			$this->assertSame( 'a', $el->nodeName, 'button class on ' . $el->getAttribute( 'class' ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
 		}
+		$this->assertSame( $xpath->query( './/a', $nav )->length, $buttons->length, 'every link is a button' );
+	}
+
+	/**
+	 * RSS-02: the current page's ink and background, from the installed
+	 * core stylesheets: core gives .tablenav-pages-navspan no color unless
+	 * it is .disabled, so it inherits the body's, which meets 4.5:1.
+	 */
+	public function test_current_page_contrast_from_core_css() {
+		$list_tables = (string) file_get_contents( ABSPATH . 'wp-admin/css/list-tables.css' );
+		$common      = (string) file_get_contents( ABSPATH . 'wp-admin/css/common.css' );
+		$this->assertStringContainsString( 'tablenav-pages-navspan', $list_tables, 'core list-tables.css is installed' );
+
+		preg_match_all( '/([^{}]+)\{([^{}]*)\}/', preg_replace( '#/\*.*?\*/#s', '', $list_tables ), $rules, PREG_SET_ORDER );
+		$navspan_rules = 0;
+		foreach ( $rules as $rule ) {
+			foreach ( explode( ',', $rule[1] ) as $selector ) {
+				if ( false === strpos( $selector, 'tablenav-pages-navspan' ) || false !== strpos( $selector, 'disabled' ) ) {
+					continue;
+				}
+				++$navspan_rules;
+				$this->assertDoesNotMatchRegularExpression( '/(^|;)\s*(color|background(-color)?)\s*:/', $rule[2], 'core colors ' . trim( $selector ) );
+			}
+		}
+		$this->assertGreaterThan( 0, $navspan_rules, 'core styles .tablenav-pages-navspan' );
+
+		$this->assertMatchesRegularExpression( '/body\s*\{[^}]*background:\s*#([0-9a-f]{6});[^}]*color:\s*#([0-9a-f]{6});/i', $common );
+		preg_match( '/body\s*\{[^}]*background:\s*#([0-9a-f]{6});[^}]*color:\s*#([0-9a-f]{6});/i', $common, $body );
+		$ratio = $this->contrast( $body[2], $body[1] );
+		$this->assertGreaterThanOrEqual( 4.5, $ratio, sprintf( 'current page #%s on #%s is %.2f:1', $body[2], $body[1], $ratio ) );
+	}
+
+	/**
+	 * WCAG contrast ratio of two hex colors.
+	 *
+	 * @param string $a Hex without #.
+	 * @param string $b Hex without #.
+	 * @return float Ratio.
+	 */
+	private function contrast( $a, $b ) {
+		$lum = static function ( $hex ) {
+			$c = array_map(
+				static function ( $x ) {
+					$x = hexdec( $x ) / 255;
+					return $x <= 0.04045 ? $x / 12.92 : ( ( $x + 0.055 ) / 1.055 ) ** 2.4;
+				},
+				str_split( $hex, 2 )
+			);
+			return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
+		};
+		$x = $lum( $a );
+		$y = $lum( $b );
+		return ( max( $x, $y ) + 0.05 ) / ( min( $x, $y ) + 0.05 );
 	}
 }
