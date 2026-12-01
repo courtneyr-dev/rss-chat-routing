@@ -84,7 +84,7 @@ function parent_missing_notice() {
 	// Only where the dependency is relevant: the Plugins screen and this
 	// plugin's own screens, not every screen in wp-admin.
 	$screen  = \function_exists( 'get_current_screen' ) ? \get_current_screen() : null;
-	$on_list = $screen && \in_array( $screen->id, array( 'plugins', 'plugins-network' ), true );
+	$on_list = $screen && 'plugins' === $screen->id;
 	// The preview page shows its own inline "RSS Chat is inactive" warning.
 	$on_own = Settings::SLUG === $plugin_page;
 	if ( ! $on_list && ! $on_own ) {
