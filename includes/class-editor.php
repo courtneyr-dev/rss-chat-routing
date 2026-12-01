@@ -180,18 +180,29 @@ class Editor {
 			<?php endforeach; ?>
 			<?php if ( $query->max_num_pages > 1 ) : ?>
 				<nav class="tablenav" aria-label="<?php \esc_attr_e( 'RSS Chat preview pages', 'rss-chat-routing' ); ?>">
-					<?php
-					echo \wp_kses_post(
-						\paginate_links(
-							array(
-								'base'    => \admin_url( 'edit.php?page=rss-chat-routing-preview&paged=%#%' ),
-								'current' => $page,
-								'total'   => $query->max_num_pages,
-								'type'    => 'list',
-							)
-						)
-					);
-					?>
+					<div class="tablenav-pages">
+						<span class="pagination-links">
+							<?php
+							$links = \paginate_links(
+								array(
+									'base'    => \admin_url( 'edit.php?page=rss-chat-routing-preview&paged=%#%' ),
+									'current' => $page,
+									'total'   => $query->max_num_pages,
+									'type'    => 'array',
+								)
+							);
+							// Core's tablenav-pages .button rules give each link a
+							// 30px target, over the 24px 2.5.8 asks for.
+							foreach ( (array) $links as $link ) {
+								if ( false !== \strpos( $link, 'dots' ) ) {
+									echo \wp_kses_post( $link ) . ' ';
+									continue;
+								}
+								echo \wp_kses_post( (string) \preg_replace( '/class="([^"]*\bpage-numbers\b[^"]*)"/', 'class="button $1"', $link, 1 ) ) . ' ';
+							}
+							?>
+						</span>
+					</div>
 				</nav>
 			<?php endif; ?>
 		</div>
