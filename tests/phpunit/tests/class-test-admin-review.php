@@ -58,7 +58,14 @@ class Test_Admin_Review extends WP_UnitTestCase {
 	 */
 	public function test_notice_shows_on_the_plugins_own_screens() {
 		$this->assertStringContainsString( 'RSS Chat Routing needs', $this->notice_on( 'settings_page_rss-chat-routing', 'rss-chat-routing' ) );
-		$this->assertStringContainsString( 'RSS Chat Routing needs', $this->notice_on( 'posts_page_rss-chat-routing-preview', 'rss-chat-routing-preview' ) );
+	}
+
+	/**
+	 * RSS-01: the preview page has its own inline inactive warning, so the
+	 * global notice doesn't repeat it there.
+	 */
+	public function test_notice_is_not_repeated_on_the_preview_page() {
+		$this->assertSame( '', $this->notice_on( 'posts_page_rss-chat-routing-preview', 'rss-chat-routing-preview' ) );
 	}
 
 	/**
@@ -97,6 +104,80 @@ class Test_Admin_Review extends WP_UnitTestCase {
 		foreach ( $targets as $target ) {
 			$label = trim( $target->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
 			$this->assertMatchesRegularExpression( '/(^|\s)button(\s|$)/', $target->getAttribute( 'class' ), 'core button sizing on ' . $label );
+		}
+	}
+
+	/**
+	 * Render the preview page and return an XPath over its pagination nav.
+	 *
+	 * @param int $posts Posts to create.
+	 * @param int $paged Current page.
+	 * @return array{0: \DOMXPath, 1: \DOMElement} XPath and nav element.
+	 */
+	private function preview_nav( $posts, $paged ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		self::factory()->post->create_many( $posts );
+		$_GET['paged'] = (string) $paged;
+
+		ob_start();
+		Editor::render_preview_page();
+		$html = (string) ob_get_clean();
+
+		$doc = new \DOMDocument();
+		libxml_use_internal_errors( true );
+		$doc->loadHTML( '<?xml encoding="utf-8"?><body>' . $html . '</body>' );
+		libxml_clear_errors();
+		$xpath = new \DOMXPath( $doc );
+		$nav   = $xpath->query( '//nav[contains(@class,"tablenav")]' )->item( 0 );
+		$this->assertInstanceOf( \DOMElement::class, $nav, 'the preview paginates' );
+		return array( $xpath, $nav );
+	}
+
+	/**
+	 * Class tokens of an element.
+	 *
+	 * @param \DOMElement $el Element.
+	 * @return string[] Tokens.
+	 */
+	private function classes( $el ) {
+		return preg_split( '/\s+/', trim( $el->getAttribute( 'class' ) ) );
+	}
+
+	/**
+	 * RSS-02: a link whose URL contains "dots" keeps its button sizing, and
+	 * only the class token "dots" marks the ellipsis.
+	 */
+	public function test_dots_in_a_link_url_keeps_button_sizing() {
+		$add_dots = static function ( $link ) {
+			return add_query_arg( 'filter', 'dots', $link );
+		};
+		add_filter( 'paginate_links', $add_dots );
+		list( $xpath, $nav ) = $this->preview_nav( 141, 1 );
+		remove_filter( 'paginate_links', $add_dots );
+
+		$links = $xpath->query( './/a', $nav );
+		$this->assertGreaterThan( 2, $links->length, '8 pages give several links' );
+		foreach ( $links as $link ) {
+			$this->assertStringContainsString( 'dots', $link->getAttribute( 'href' ), 'the fixture URL contains "dots"' );
+			$this->assertContains( 'button', $this->classes( $link ), 'button sizing on ' . $link->getAttribute( 'href' ) );
+		}
+		$ellipsis = $xpath->query( './/*[contains(concat(" ", @class, " "), " dots ")]', $nav );
+		$this->assertSame( 1, $ellipsis->length, 'one ellipsis on page 1 of 8' );
+		$this->assertNotContains( 'button', $this->classes( $ellipsis->item( 0 ) ), 'the ellipsis is not a button' );
+	}
+
+	/**
+	 * RSS-02: the current page uses core's non-interactive pagination style.
+	 */
+	public function test_current_page_is_not_styled_as_a_link() {
+		list( $xpath, $nav ) = $this->preview_nav( 41, 2 );
+
+		$current = $xpath->query( './/*[@aria-current="page"]', $nav );
+		$this->assertSame( 1, $current->length, 'one current page' );
+		$el = $current->item( 0 );
+		$this->assertSame( 'span', $el->nodeName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
+		foreach ( array( 'tablenav-pages-navspan', 'button', 'disabled' ) as $token ) {
+			$this->assertContains( $token, $this->classes( $el ), "current page has {$token}" );
 		}
 	}
 }
