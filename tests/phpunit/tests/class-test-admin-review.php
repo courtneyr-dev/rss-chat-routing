@@ -21,7 +21,7 @@ class Test_Admin_Review extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		global $plugin_page;
-		$plugin_page = null;
+		$plugin_page = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the global the test set.
 		unset( $_GET['paged'] );
 		set_current_screen( 'front' );
 		parent::tear_down();
@@ -38,29 +38,41 @@ class Test_Admin_Review extends WP_UnitTestCase {
 		global $plugin_page;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( $screen );
-		$plugin_page = $page;
+		$plugin_page = $page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- admin.php sets it on plugin pages; the test stands in.
 		ob_start();
 		\RSS_Chat_Routing\parent_missing_notice();
 		return (string) ob_get_clean();
 	}
 
+	/**
+	 * RSS-01: the notice shows on Plugins, and can be dismissed.
+	 */
 	public function test_notice_shows_and_can_be_dismissed_on_the_plugins_screen() {
 		$html = $this->notice_on( 'plugins' );
 		$this->assertStringContainsString( 'RSS Chat Routing needs the RSS Chat plugin', $html );
 		$this->assertMatchesRegularExpression( '/class="[^"]*\bnotice-warning\b[^"]*\bis-dismissible\b/', $html );
 	}
 
+	/**
+	 * RSS-01: the notice shows on this plugin's settings and preview screens.
+	 */
 	public function test_notice_shows_on_the_plugins_own_screens() {
 		$this->assertStringContainsString( 'RSS Chat Routing needs', $this->notice_on( 'settings_page_rss-chat-routing', 'rss-chat-routing' ) );
 		$this->assertStringContainsString( 'RSS Chat Routing needs', $this->notice_on( 'posts_page_rss-chat-routing-preview', 'rss-chat-routing-preview' ) );
 	}
 
+	/**
+	 * RSS-01: the notice stays off core and other plugins' screens.
+	 */
 	public function test_notice_stays_off_core_and_other_plugin_screens() {
 		$this->assertSame( '', $this->notice_on( 'dashboard' ) );
 		$this->assertSame( '', $this->notice_on( 'options-general' ) );
 		$this->assertSame( '', $this->notice_on( 'settings_page_other-plugin', 'other-plugin' ) );
 	}
 
+	/**
+	 * RSS-02: preview page links use core's 30px pagination buttons.
+	 */
 	public function test_preview_page_links_use_core_pagination_buttons() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		self::factory()->post->create_many( 21 );
@@ -83,7 +95,8 @@ class Test_Admin_Review extends WP_UnitTestCase {
 		$targets = $xpath->query( './/a | .//*[@aria-current="page"]', $nav->item( 0 ) );
 		$this->assertGreaterThan( 1, $targets->length, 'page links rendered' );
 		foreach ( $targets as $target ) {
-			$this->assertMatchesRegularExpression( '/(^|\s)button(\s|$)/', $target->getAttribute( 'class' ), 'core button sizing on ' . trim( $target->textContent ) );
+			$label = trim( $target->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode property.
+			$this->assertMatchesRegularExpression( '/(^|\s)button(\s|$)/', $target->getAttribute( 'class' ), 'core button sizing on ' . $label );
 		}
 	}
 }
