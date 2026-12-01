@@ -192,13 +192,19 @@ class Editor {
 								)
 							);
 							// Core's tablenav-pages .button rules give each link a
-							// 30px target, over the 24px 2.5.8 asks for.
+							// 30px target, over the 24px 2.5.8 asks for. The current
+							// page takes core's disabled navspan style so it doesn't
+							// read as a link, and the ellipsis stays plain text.
 							foreach ( (array) $links as $link ) {
-								if ( false !== \strpos( $link, 'dots' ) ) {
-									echo \wp_kses_post( $link ) . ' ';
-									continue;
+								$tag = new \WP_HTML_Tag_Processor( $link );
+								if ( $tag->next_tag() && ! $tag->has_class( 'dots' ) ) {
+									if ( $tag->has_class( 'current' ) ) {
+										$tag->add_class( 'tablenav-pages-navspan' );
+										$tag->add_class( 'disabled' );
+									}
+									$tag->add_class( 'button' );
 								}
-								echo \wp_kses_post( (string) \preg_replace( '/class="([^"]*\bpage-numbers\b[^"]*)"/', 'class="button $1"', $link, 1 ) ) . ' ';
+								echo \wp_kses_post( $tag->get_updated_html() ) . ' ';
 							}
 							?>
 						</span>
