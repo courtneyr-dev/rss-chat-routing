@@ -180,18 +180,37 @@ class Editor {
 			<?php endforeach; ?>
 			<?php if ( $query->max_num_pages > 1 ) : ?>
 				<nav class="tablenav" aria-label="<?php \esc_attr_e( 'RSS Chat preview pages', 'rss-chat-routing' ); ?>">
-					<?php
-					echo \wp_kses_post(
-						\paginate_links(
-							array(
-								'base'    => \admin_url( 'edit.php?page=rss-chat-routing-preview&paged=%#%' ),
-								'current' => $page,
-								'total'   => $query->max_num_pages,
-								'type'    => 'list',
-							)
-						)
-					);
-					?>
+					<div class="tablenav-pages">
+						<span class="pagination-links">
+							<?php
+							$links = \paginate_links(
+								array(
+									'base'    => \admin_url( 'edit.php?page=rss-chat-routing-preview&paged=%#%' ),
+									'current' => $page,
+									'total'   => $query->max_num_pages,
+									'type'    => 'array',
+								)
+							);
+							// Core's tablenav-pages rules give each page link (.button)
+							// and the current page (.tablenav-pages-navspan) a 30px
+							// target, over the 24px 2.5.8 asks for. Only links are
+							// buttons. The current page keeps the body's ink (8.81:1);
+							// core's `button disabled` gray is 2.17:1. The ellipsis
+							// stays plain text.
+							foreach ( (array) $links as $link ) {
+								$tag = new \WP_HTML_Tag_Processor( $link );
+								if ( $tag->next_tag() && ! $tag->has_class( 'dots' ) ) {
+									if ( 'A' === $tag->get_tag() ) {
+										$tag->add_class( 'button' );
+									} elseif ( $tag->has_class( 'current' ) ) {
+										$tag->add_class( 'tablenav-pages-navspan' );
+									}
+								}
+								echo \wp_kses_post( $tag->get_updated_html() ) . ' ';
+							}
+							?>
+						</span>
+					</div>
 				</nav>
 			<?php endif; ?>
 		</div>

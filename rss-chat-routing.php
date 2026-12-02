@@ -75,12 +75,27 @@ function is_parent_active() {
  * @return void
  */
 function parent_missing_notice() {
+	global $plugin_page;
+
 	if ( ! \current_user_can( 'activate_plugins' ) ) {
+		return;
+	}
+
+	// Only where the dependency is relevant: the Plugins screen and this
+	// plugin's own screens, not every screen in wp-admin.
+	$screen  = \function_exists( 'get_current_screen' ) ? \get_current_screen() : null;
+	$on_list = $screen && 'plugins' === $screen->id;
+	// The preview page shows its own inline "RSS Chat is inactive" warning.
+	$on_own = Settings::SLUG === $plugin_page;
+	if ( ! $on_list && ! $on_own ) {
 		return;
 	}
 
 	\wp_admin_notice(
 		\esc_html__( 'RSS Chat Routing needs the RSS Chat plugin to be active. Nothing is being routed until it is.', 'rss-chat-routing' ),
-		array( 'type' => 'warning' )
+		array(
+			'type'        => 'warning',
+			'dismissible' => true,
+		)
 	);
 }
