@@ -25,6 +25,7 @@ const VERSION = '0.4.0';
 const FILE    = __FILE__;
 
 require_once __DIR__ . '/includes/class-rules.php';
+require_once __DIR__ . '/includes/class-daymark.php';
 require_once __DIR__ . '/includes/class-abilities.php';
 require_once __DIR__ . '/includes/class-router.php';
 require_once __DIR__ . '/includes/class-link-shim.php';
@@ -41,6 +42,7 @@ require_once __DIR__ . '/includes/class-editor.php';
  */
 function bootstrap() {
 	Rules::init();
+	Daymark::init();
 	Abilities::init();
 	Settings::init();
 	\add_action( 'admin_menu', array( Editor::class, 'add_preview_page' ) );

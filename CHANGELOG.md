@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A Mark created through Daymark's create request (`POST /daymark/v1/marks`) is no longer sent
+  before Daymark classifies it. Daymark 0.23.0 publishes the post before it saves the Mark's
+  format and kind, so a Mark that ended up Photo could be sent under a Note-only rule. The send
+  now waits for `daymark_published`.
+- A route sent in that request as `meta._rss_chat_routing` (`include` or `exclude`) is saved
+  before anything sends. Daymark ignores the field, so a Hold there used to send anyway. An
+  existing stored route is never replaced.
+
 ## [0.4.0] - 2026-11-16
 
 ### Added
