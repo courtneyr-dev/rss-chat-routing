@@ -209,15 +209,15 @@ class Test_Daymark_Marks extends WP_UnitTestCase {
 		// class-publisher.php:874. A published Mark fires wp_after_insert_post here.
 		$post_id = \wp_insert_post( $post_data, true );
 
-		// :929 and :934.
+		// Lines 929 and 934 of class-publisher.php.
 		\update_post_meta( $post_id, '_daymark_is_mark', '1' );
 		\update_post_meta( $post_id, '_daymark_primary_type', 'mixed' );
 
-		// :1006 (mixed media stays Standard without Post Formats) and :1007.
+		// Lines 1006 and 1007: mixed media stays Standard without Post Formats.
 		\set_post_format( $post_id, false );
 		\wp_set_object_terms( $post_id, 'photo', 'kind' );
 
-		// :1027.
+		// Line 1027.
 		\do_action( 'daymark_published', $post_id, array( 'post_id' => $post_id ) );
 
 		// class-rest-controller.php:1950 → :4514.
@@ -235,7 +235,7 @@ class Test_Daymark_Marks extends WP_UnitTestCase {
 	public function update_mark( WP_REST_Request $request ) {
 		$post_id = (int) $request['id'];
 
-		// class-publisher.php:1336, :1394, :1477.
+		// Format, update, then kind: class-publisher.php lines 1336, 1394 and 1477.
 		\set_post_format( $post_id, false );
 		\wp_update_post(
 			array(
