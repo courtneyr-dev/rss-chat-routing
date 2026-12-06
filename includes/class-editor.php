@@ -17,6 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Editor {
 
 	/**
+	 * The delivery retry: its admin-post action and nonce action prefix.
+	 */
+	const RETRY_ACTION = 'rss_chat_routing_retry';
+
+	/**
 	 * Hook the editor assets.
 	 *
 	 * @return void
@@ -30,6 +35,8 @@ class Editor {
 		\add_action( 'quick_edit_custom_box', array( __CLASS__, 'render_quick_edit' ), 10, 2 );
 		\add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_quick_edit' ) );
 		\add_action( 'save_post_post', array( __CLASS__, 'save_quick_edit' ) );
+		\add_action( 'admin_notices', array( __CLASS__, 'render_unknown_notice' ) );
+		\add_action( 'admin_post_' . self::RETRY_ACTION, array( __CLASS__, 'handle_retry' ) );
 	}
 
 	/**
@@ -62,6 +69,123 @@ class Editor {
 			\esc_attr( Rules::override( $post_id ) ),
 			\esc_html( self::reason_label( $decision['reason'] ) )
 		);
+
+		$unknown = self::unknown_delivery( $post_id );
+		if ( $unknown ) {
+			printf(
+				'<br><span class="rss-chat-delivery-state">%1$s</span> <a href="%2$s">%3$s<span class="screen-reader-text"> %4$s</span></a>',
+				\esc_html__( 'Delivery unknown', 'rss-chat-routing' ),
+				\esc_url( $unknown['url'] ),
+				\esc_html( $unknown['label'] ),
+				/* translators: %s: post title. */
+				\esc_html( \sprintf( \__( 'of “%s”', 'rss-chat-routing' ), \get_the_title( $post_id ) ) )
+			);
+		}
+	}
+
+	/**
+	 * What the author needs to act on an unknown delivery, or null.
+	 *
+	 * @param int|\WP_Post $post Post.
+	 * @return array{message:string,label:string,url:string}|null
+	 */
+	private static function unknown_delivery( $post ) {
+		$post = \get_post( $post );
+		if ( ! $post instanceof \WP_Post || 'post' !== $post->post_type || ! \current_user_can( 'edit_post', $post->ID ) ) {
+			return null;
+		}
+
+		$receipt = Receipts::get( $post->ID );
+		if ( ! isset( $receipt['state'] ) || 'unknown' !== $receipt['state'] ) {
+			return null;
+		}
+
+		return array(
+			'message' => \__( 'The last send of this post to rss.chat ended without a clear answer, so it may already be there. Nothing sends again until you retry.', 'rss-chat-routing' ),
+			'label'   => \__( 'Retry delivery', 'rss-chat-routing' ),
+			'url'     => \add_query_arg(
+				array(
+					'action'   => self::RETRY_ACTION,
+					'post'     => $post->ID,
+					'_wpnonce' => \wp_create_nonce( self::RETRY_ACTION . '_' . $post->ID ),
+				),
+				\admin_url( 'admin-post.php' )
+			),
+		);
+	}
+
+	/**
+	 * Tell the author on the classic edit screen. The block editor gets the
+	 * same notice from enqueue().
+	 *
+	 * @return void
+	 */
+	public static function render_unknown_notice() {
+		$screen = \function_exists( 'get_current_screen' ) ? \get_current_screen() : null;
+		if ( ! $screen || 'post' !== $screen->base || 'post' !== $screen->post_type || $screen->is_block_editor() ) {
+			return;
+		}
+
+		$unknown = self::unknown_delivery( \get_post() );
+		if ( ! $unknown ) {
+			return;
+		}
+
+		\wp_admin_notice(
+			\sprintf(
+				'%1$s <a href="%2$s">%3$s</a>',
+				\esc_html( $unknown['message'] ),
+				\esc_url( $unknown['url'] ),
+				\esc_html( $unknown['label'] )
+			),
+			array( 'type' => 'warning' )
+		);
+	}
+
+	/**
+	 * Retry an unknown delivery for a user who may edit the post.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $nonce   Nonce from the retry link.
+	 * @return bool Whether the retry ran.
+	 */
+	public static function retry_delivery( $post_id, $nonce ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1
+			|| ! \wp_verify_nonce( (string) $nonce, self::RETRY_ACTION . '_' . $post_id )
+			|| ! \current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		Receipts::retry( $post_id );
+		return true;
+	}
+
+	/**
+	 * The admin-post handler behind the retry link.
+	 *
+	 * @return void
+	 */
+	public static function handle_retry() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- retry_delivery() verifies the nonce.
+		$post_id = isset( $_GET['post'] ) ? \absint( \wp_unslash( $_GET['post'] ) ) : 0;
+		$nonce   = isset( $_GET['_wpnonce'] ) && \is_string( $_GET['_wpnonce'] ) ? \sanitize_text_field( \wp_unslash( $_GET['_wpnonce'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! self::retry_delivery( $post_id, $nonce ) ) {
+			\wp_die(
+				\esc_html__( 'Sorry, you are not allowed to retry this delivery.', 'rss-chat-routing' ),
+				'',
+				array(
+					'response'  => 403,
+					'back_link' => true,
+				)
+			);
+		}
+
+		$back = \wp_get_referer();
+		\wp_safe_redirect( $back ? $back : \admin_url( 'edit.php' ) );
+		exit;
 	}
 
 	/**
@@ -379,6 +503,19 @@ class Editor {
 			'window.rssChatRouting = ' . \wp_json_encode( self::panel_data() ) . ';',
 			'before'
 		);
+
+		$unknown = self::unknown_delivery( \get_post() );
+		if ( $unknown ) {
+			\wp_add_inline_script(
+				$handle,
+				\sprintf(
+					'wp.data.dispatch( "core/notices" ).createNotice( "warning", %1$s, { id: "rss-chat-routing-unknown", actions: [ { label: %2$s, url: %3$s } ] } );',
+					\wp_json_encode( $unknown['message'] ),
+					\wp_json_encode( $unknown['label'] ),
+					\wp_json_encode( \esc_url_raw( $unknown['url'] ) )
+				)
+			);
+		}
 	}
 
 	/**
