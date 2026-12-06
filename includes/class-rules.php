@@ -261,6 +261,7 @@ class Rules {
 	 *
 	 * Precedence:
 	 *   1. Content rss.chat must never syndicate → false, whatever else says.
+	 *   1a. A Mark Daymark is still classifying → false until it finishes.
 	 *   2. Per-post exclude → false.
 	 *   3. Per-post include → true.
 	 *   4. Inherit → the sitewide send mode decides:
@@ -277,6 +278,13 @@ class Rules {
 			return array(
 				'send'   => false,
 				'reason' => 'ineligible',
+			);
+		}
+
+		if ( Daymark::is_pending( $post->ID ) ) {
+			return array(
+				'send'   => false,
+				'reason' => 'daymark-pending',
 			);
 		}
 
