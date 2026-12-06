@@ -128,7 +128,7 @@ class Test_Receipts extends WP_UnitTestCase {
 		if ( 'refused' === $outcome ) {
 			return new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect to rss.chat port 443 after 3 ms: Could not connect to server' );
 		}
-		if ( 'reset' === $outcome ) {
+		if ( 'conn-reset' === $outcome ) {
 			// A transport error this plugin has no rule for.
 			return new \WP_Error( 'http_request_failed', 'fsockopen: Connection reset by peer' );
 		}
@@ -353,7 +353,7 @@ class Test_Receipts extends WP_UnitTestCase {
 			'timeout, cURL 28'             => array( 'timeout' ),
 			'gateway timeout, 504'         => array( '504' ),
 			'2xx without an id'            => array( 'no-id' ),
-			'unrecognized transport error' => array( 'reset' ),
+			'unrecognized transport error' => array( 'conn-reset' ),
 		);
 	}
 
@@ -414,12 +414,27 @@ class Test_Receipts extends WP_UnitTestCase {
 
 		$this->script = array(
 			function () use ( &$post_id ) {
+				$this->assertSame( 'sending', $this->receipt_field( $post_id, 'state' ), 'precondition: A is in flight' );
 				Receipts::retry( $post_id );
 				return 'ok';
 			},
 		);
 
-		$post_id = $this->publish();
+		// Create first, so the post ID is known while A is in flight.
+		$post_id = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		\update_option(
+			Rules::OPTION,
+			array(
+				'mode'  => 'all',
+				'kinds' => array(),
+			)
+		);
+		\wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_status' => 'publish',
+			)
+		);
 
 		$this->assertCount( 1, $this->newposts, 'the retry must not release a claim a send still holds' );
 		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
