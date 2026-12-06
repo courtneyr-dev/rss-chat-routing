@@ -28,6 +28,7 @@ require_once __DIR__ . '/includes/class-rules.php';
 require_once __DIR__ . '/includes/class-daymark.php';
 require_once __DIR__ . '/includes/class-abilities.php';
 require_once __DIR__ . '/includes/class-router.php';
+require_once __DIR__ . '/includes/class-receipts.php';
 require_once __DIR__ . '/includes/class-link-shim.php';
 require_once __DIR__ . '/includes/class-comment-gate.php';
 require_once __DIR__ . '/includes/class-reply-import.php';
@@ -54,6 +55,7 @@ function bootstrap() {
 	}
 
 	Router::init();
+	Receipts::init();
 	Link_Shim::init();
 	Comment_Gate::init();
 	Reply_Import::init();
