@@ -24,6 +24,7 @@ use WP_REST_Request;
 use WP_UnitTestCase;
 use RSS_Chat\Plugin;
 use RSS_Chat\Syndication;
+use RSS_Chat_Routing\Editor;
 use RSS_Chat_Routing\Receipts;
 use RSS_Chat_Routing\Rules;
 
@@ -73,6 +74,9 @@ class Test_Receipts extends WP_UnitTestCase {
 		\remove_filter( 'pre_http_request', array( $this, 'stub_http' ), PHP_INT_MAX );
 		\delete_option( Rules::OPTION );
 		Plugin::clear_account();
+		unset( $GLOBALS['post'] );
+		\set_current_screen( 'front' );
+		\wp_deregister_script( 'rss-chat-routing-editor' );
 		parent::tear_down();
 	}
 
@@ -100,7 +104,13 @@ class Test_Receipts extends WP_UnitTestCase {
 			$next = $next();
 		}
 
-		return self::answer( null === $next ? 'ok' : $next );
+		$result = self::answer( null === $next ? 'ok' : $next );
+
+		// The stub stands in for the transport, so it fires what WP_Http
+		// fires after every request it runs (class-wp-http.php:422).
+		\do_action( 'http_api_debug', $result, 'response', 'WpOrg\\Requests\\Requests', $args, $url );
+
+		return $result;
 	}
 
 	/**
@@ -117,6 +127,10 @@ class Test_Receipts extends WP_UnitTestCase {
 		}
 		if ( 'refused' === $outcome ) {
 			return new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect to rss.chat port 443 after 3 ms: Could not connect to server' );
+		}
+		if ( 'reset' === $outcome ) {
+			// A transport error this plugin has no rule for.
+			return new \WP_Error( 'http_request_failed', 'fsockopen: Connection reset by peer' );
 		}
 
 		$headers = new \WpOrg\Requests\Utility\CaseInsensitiveDictionary( array() );
@@ -336,10 +350,246 @@ class Test_Receipts extends WP_UnitTestCase {
 	 */
 	public static function ambiguous_outcomes(): array {
 		return array(
-			'timeout, cURL 28'     => array( 'timeout' ),
-			'gateway timeout, 504' => array( '504' ),
-			'2xx without an id'    => array( 'no-id' ),
+			'timeout, cURL 28'             => array( 'timeout' ),
+			'gateway timeout, 504'         => array( '504' ),
+			'2xx without an id'            => array( 'no-id' ),
+			'unrecognized transport error' => array( 'reset' ),
 		);
+	}
+
+	/**
+	 * A request WordPress refused before it left the site is failed, not
+	 * unknown: the claim is released and the next save sends once.
+	 *
+	 * @dataProvider refused_before_leaving
+	 *
+	 * @param string $code       WP_Error code the refusal carries.
+	 * @param bool   $core_debug Whether WP_Http fires http_api_debug for it.
+	 */
+	public function test_request_refused_before_leaving_is_failed( $code, $core_debug ): void {
+		$refuse = static function ( $response, $args, $url ) use ( $code, $core_debug ) {
+			if ( false !== $response || false === \strpos( $url, '/newpost' ) ) {
+				return $response;
+			}
+			$error = new \WP_Error( $code, 'Not sent.' );
+			if ( $core_debug ) {
+				// As WP_Http does for a blocked host (class-wp-http.php:286).
+				\do_action( 'http_api_debug', $error, 'response', 'WpOrg\\Requests\\Requests', $args, $url );
+			}
+			return $error;
+		};
+
+		\add_filter( 'pre_http_request', $refuse, 12, 3 );
+		$post_id = $this->publish();
+		\remove_filter( 'pre_http_request', $refuse, 12 );
+
+		$this->assertCount( 0, $this->newposts, 'nothing left the site' );
+		$this->assertSame( 'failed', $this->receipt_field( $post_id, 'state' ) );
+		$this->assertSame( $code, $this->receipt_field( $post_id, 'error' ) );
+
+		$this->save_again( $post_id );
+
+		$this->assertCount( 1, $this->newposts, 'the next save sends once' );
+		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
+	}
+
+	/**
+	 * Refusals that prove no connection was made.
+	 *
+	 * @return array[]
+	 */
+	public static function refused_before_leaving(): array {
+		return array(
+			'WP_HTTP_BLOCK_EXTERNAL'          => array( 'http_request_not_executed', true ),
+			'another pre_http_request filter' => array( 'another_plugin_said_no', false ),
+		);
+	}
+
+	/**
+	 * A deliberate retry that runs while the first send is still in flight
+	 * leaves that send's claim alone and sends nothing.
+	 */
+	public function test_retry_during_an_in_flight_send_sends_nothing(): void {
+		$post_id = 0;
+
+		$this->script = array(
+			function () use ( &$post_id ) {
+				Receipts::retry( $post_id );
+				return 'ok';
+			},
+		);
+
+		$post_id = $this->publish();
+
+		$this->assertCount( 1, $this->newposts, 'the retry must not release a claim a send still holds' );
+		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
+		$this->assertSame( 1, $this->receipt_field( $post_id, 'attempts' ) );
+	}
+
+	/**
+	 * A sending record blocks a retry until it is STALE_AFTER seconds old,
+	 * the same rule get() uses to read it as unknown.
+	 */
+	public function test_sending_record_blocks_a_retry_until_stale(): void {
+		$this->script = array( 'timeout', 'ok' );
+
+		$post_id = $this->publish();
+		$this->assertSame( 'unknown', $this->receipt_field( $post_id, 'state' ) );
+
+		$all = \get_post_meta( $post_id, Receipts::META_KEY, true );
+		$key = \array_key_first( $all );
+
+		$all[ $key ]['state']   = 'sending';
+		$all[ $key ]['updated'] = \time();
+		\update_post_meta( $post_id, Receipts::META_KEY, $all );
+
+		Receipts::retry( $post_id );
+		$this->assertCount( 1, $this->newposts, 'a fresh send still owns the claim' );
+		$this->assertSame( 'sending', $this->receipt_field( $post_id, 'state' ) );
+
+		$all[ $key ]['updated'] = \time() - Receipts::STALE_AFTER - 1;
+		\update_post_meta( $post_id, Receipts::META_KEY, $all );
+		$this->assertSame( 'unknown', $this->receipt_field( $post_id, 'state' ) );
+
+		Receipts::retry( $post_id );
+		$this->assertCount( 2, $this->newposts, 'a stale send can be retried once' );
+		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
+	}
+
+	/**
+	 * When another filter answers the post's /newpost, the next /newpost in
+	 * the request, a comment reply, is not recorded as the post's delivery
+	 * and does not hold the post.
+	 */
+	public function test_short_circuited_post_send_does_not_claim_the_next_request(): void {
+		$hold = static function ( $response, $args, $url ) {
+			if ( false !== $response || false === \strpos( $url, '/newpost' ) ) {
+				return $response;
+			}
+			return new \WP_Error( 'another_plugin_said_no', 'Not sent.' );
+		};
+
+		\add_filter( 'pre_http_request', $hold, 5, 3 );
+		$post_id = $this->publish();
+		\remove_filter( 'pre_http_request', $hold, 5 );
+		$this->assertCount( 0, $this->newposts );
+
+		// The parent's comment reply path (class-syndication.php:246).
+		( new \RSS_Chat\API() )->new_post(
+			array(
+				'inReplyTo'   => 77,
+				'description' => 'A reply.',
+			)
+		);
+		$this->assertCount( 1, $this->newposts );
+		$this->assertNotSame( 'sent', $this->receipt_field( $post_id, 'state' ), 'a reply is not the post' );
+
+		$this->save_again( $post_id );
+
+		$this->assertCount( 2, $this->newposts, 'the post still sends' );
+		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
+	}
+
+	/**
+	 * The retry link for this post, as an editor would follow it.
+	 *
+	 * @param string $html Markup holding the link.
+	 * @return array Query args of the link, or empty.
+	 */
+	private static function retry_link( $html ) {
+		if ( ! \preg_match( '#href="([^"]*admin-post\.php[^"]*)"#', $html, $match ) ) {
+			return array();
+		}
+		$query = array();
+		\parse_str( (string) \wp_parse_url( \html_entity_decode( $match[1] ), PHP_URL_QUERY ), $query );
+		return $query;
+	}
+
+	/**
+	 * An unknown delivery shows in the post's row, with a nonced retry link.
+	 * A sent post shows neither.
+	 */
+	public function test_unknown_delivery_shows_in_the_post_list(): void {
+		$this->script = array( 'timeout' );
+		$unknown      = $this->publish();
+		$sent         = $this->publish();
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		\ob_start();
+		Editor::render_route_column( 'rss-chat-route', $unknown );
+		$html = (string) \ob_get_clean();
+
+		$this->assertStringContainsString( 'Delivery unknown', $html );
+		$query = self::retry_link( $html );
+		$this->assertSame( 'rss_chat_routing_retry', $query['action'] ?? '' );
+		$this->assertSame( (string) $unknown, $query['post'] ?? '' );
+		$this->assertSame( 1, \wp_verify_nonce( $query['_wpnonce'] ?? '', 'rss_chat_routing_retry_' . $unknown ) );
+
+		\ob_start();
+		Editor::render_route_column( 'rss-chat-route', $sent );
+		$html = (string) \ob_get_clean();
+
+		$this->assertStringNotContainsString( 'Delivery unknown', $html );
+		$this->assertSame( array(), self::retry_link( $html ) );
+	}
+
+	/**
+	 * The edit screen tells the author about an unknown delivery: an admin
+	 * notice in the classic editor, a notice in the block editor. Someone who
+	 * can't edit the post sees neither.
+	 */
+	public function test_unknown_delivery_shows_on_the_edit_screen(): void {
+		$this->script = array( 'timeout' );
+		$post_id      = $this->publish();
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$GLOBALS['post'] = \get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- post.php sets it; the test stands in.
+		\set_current_screen( 'post' );
+
+		\ob_start();
+		\do_action( 'admin_notices' );
+		$html = (string) \ob_get_clean();
+
+		$this->assertStringContainsString( 'ended without a clear answer', $html );
+		$this->assertSame( 'rss_chat_routing_retry', self::retry_link( $html )['action'] ?? '' );
+
+		\get_current_screen()->is_block_editor( true );
+		Editor::enqueue();
+		$after = \implode( "\n", (array) \wp_scripts()->get_data( 'rss-chat-routing-editor', 'after' ) );
+
+		$this->assertStringContainsString( 'createNotice', $after );
+		$this->assertStringContainsString( 'rss_chat_routing_retry', $after );
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		\get_current_screen()->is_block_editor( false );
+
+		\ob_start();
+		\do_action( 'admin_notices' );
+		$this->assertStringNotContainsString( 'ended without a clear answer', (string) \ob_get_clean() );
+	}
+
+	/**
+	 * The retry action sends once for an editor with a valid nonce, and
+	 * never without the nonce or without edit_post on the post.
+	 */
+	public function test_retry_action_checks_nonce_and_capability(): void {
+		$this->script = array( 'timeout', 'ok' );
+		$post_id      = $this->publish();
+
+		$this->assertTrue( \method_exists( Editor::class, 'retry_delivery' ), 'a retry action exists' );
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertFalse( Editor::retry_delivery( $post_id, \wp_create_nonce( 'rss_chat_routing_retry_' . $post_id ) ) );
+		$this->assertCount( 1, $this->newposts, 'no edit_post, no send' );
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( Editor::retry_delivery( $post_id, 'not-a-nonce' ) );
+		$this->assertCount( 1, $this->newposts, 'no nonce, no send' );
+
+		$this->assertTrue( Editor::retry_delivery( $post_id, \wp_create_nonce( 'rss_chat_routing_retry_' . $post_id ) ) );
+		$this->assertCount( 2, $this->newposts, 'the retry sends once' );
+		$this->assertSame( 'sent', $this->receipt_field( $post_id, 'state' ) );
 	}
 
 	/**
