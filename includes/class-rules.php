@@ -304,14 +304,14 @@ class Rules {
 
 		$settings = self::settings();
 
-		if ( 'opt_in' === $settings['send_mode'] ) {
+		if ( 'opt_out' === $settings['send_mode'] ) {
 			return array(
 				'send'   => true,
 				'reason' => $settings['legacy_all'] ? 'legacy-all' : 'opt-out-default',
 			);
 		}
 
-		if ( 'opt_out' === $settings['send_mode'] ) {
+		if ( 'opt_in' === $settings['send_mode'] ) {
 			return array(
 				'send'   => false,
 				'reason' => 'opt-in-default',
@@ -356,7 +356,7 @@ class Rules {
 		if ( ! $post instanceof \WP_Post ) {
 			return false;
 		}
-		if ( ! \in_array( $post->post_type, array( 'post', 'gc_game' ), true ) || 'publish' !== $post->post_status ) {
+		if ( 'post' !== $post->post_type || 'publish' !== $post->post_status ) {
 			return false;
 		}
 		if ( '' !== $post->post_password ) {
@@ -403,7 +403,7 @@ class Rules {
 			return false;
 		}
 
-		return ! \has_term( $kind, 'kind', $post );
+		return (bool) \has_term( $kind, 'kind', $post );
 	}
 
 	/**

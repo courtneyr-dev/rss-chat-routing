@@ -217,7 +217,7 @@ class Router {
 		if ( ! $post instanceof \WP_Post ) {
 			return;
 		}
-		if ( ! \in_array( $post->post_type, array( 'post', 'gc_game' ), true ) || 'publish' !== $post->post_status ) {
+		if ( 'post' !== $post->post_type || 'publish' !== $post->post_status ) {
 			return;
 		}
 		if ( \wp_is_post_revision( $post->ID ) || \wp_is_post_autosave( $post->ID ) ) {
