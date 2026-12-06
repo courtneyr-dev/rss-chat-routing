@@ -288,7 +288,7 @@ class Rules {
 			);
 		}
 
-		$override = self::override( $post->ID );
+		$override = '';
 		if ( 'exclude' === $override ) {
 			return array(
 				'send'   => false,
