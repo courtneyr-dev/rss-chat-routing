@@ -16,8 +16,10 @@
  *
  * - sent:    a 2xx with a numeric id, the reply the parent stores.
  * - failed:  the server said no (4xx, or rss.chat's 503 error signal,
- *            class-api.php:185), or cURL never connected (errno 6 or 7). The
- *            claim is released, so the next save sends again.
+ *            class-api.php:185), cURL never connected (errno 6 or 7), or
+ *            WordPress never ran the request (a blocked host, or another
+ *            pre_http_request filter answered it). The claim is released,
+ *            so the next save sends again.
  * - unknown: anything else, a timeout (cURL 28) first. The item may exist on
  *            rss.chat, so the claim stays and nothing sends until retry() is
  *            called on purpose.
@@ -70,6 +72,13 @@ class Receipts {
 	private static $armed = 0;
 
 	/**
+	 * Whether WordPress ran the claimed request: http_api_debug fired for it.
+	 *
+	 * @var bool
+	 */
+	private static $reached = false;
+
+	/**
 	 * Hook the parent's last step before a post send, and the send itself.
 	 *
 	 * @return void
@@ -78,6 +87,24 @@ class Receipts {
 		\add_filter( 'rss_chat_post_item', array( __CLASS__, 'arm' ), PHP_INT_MAX, 2 );
 		// After the link shim (10), so the claimed request is the final one.
 		\add_filter( 'pre_http_request', array( __CLASS__, 'deliver' ), 11, 3 );
+		\add_action( 'http_api_debug', array( __CLASS__, 'reached' ), 10, 4 );
+	}
+
+	/**
+	 * Note that WordPress ran the claimed request. WP_Http fires this after
+	 * every request it runs, and for a blocked host or a bad URL, but not
+	 * when a pre_http_request filter answers instead (class-wp-http.php:259-422).
+	 *
+	 * @param mixed  $response HTTP response or WP_Error.
+	 * @param string $context  Context.
+	 * @param string $transport Transport class.
+	 * @param array  $args     Request args.
+	 * @return void
+	 */
+	public static function reached( $response, $context, $transport, $args ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- action signature.
+		if ( \is_array( $args ) && isset( $args[ self::REQUEST_ARG ] ) ) {
+			self::$reached = true;
+		}
 	}
 
 	/**
@@ -101,16 +128,19 @@ class Receipts {
 	 * @return mixed
 	 */
 	public static function deliver( $response, $args, $url ) {
-		if ( false !== $response || 0 === self::$armed || isset( $args[ self::REQUEST_ARG ] ) ) {
-			return $response;
-		}
-		if ( 0 !== \strpos( $url, \RSS_Chat\Plugin::server_url() . '/newpost' ) ) {
+		if ( isset( $args[ self::REQUEST_ARG ] ) || 0 !== \strpos( $url, \RSS_Chat\Plugin::server_url() . '/newpost' ) ) {
 			return $response;
 		}
 
+		// The arm is for this /newpost only, even when another filter
+		// answered it: the next one may be a comment reply.
 		$post_id     = self::$armed;
 		self::$armed = 0;
-		$key         = self::key( $post_id );
+		if ( false !== $response || 0 === $post_id ) {
+			return $response;
+		}
+
+		$key = self::key( $post_id );
 
 		if ( ! self::claim( $key ) ) {
 			return new \WP_Error(
@@ -132,9 +162,10 @@ class Receipts {
 		);
 
 		$args[ self::REQUEST_ARG ] = $key;
+		self::$reached             = false;
 		$result                    = \wp_remote_request( $url, $args );
 
-		$outcome = self::classify( $result );
+		$outcome = self::classify( $result, self::$reached );
 		self::write( $post_id, $key, $outcome );
 		if ( 'failed' === $outcome['state'] ) {
 			self::release( $key );
@@ -146,18 +177,24 @@ class Receipts {
 	/**
 	 * Sort a /newpost result into sent, failed or unknown.
 	 *
-	 * @param array|\WP_Error $result The HTTP API result.
+	 * @param array|\WP_Error $result  The HTTP API result.
+	 * @param bool            $reached Whether WordPress ran the request.
 	 * @return array{state:string,status:int,error:string,remote_id?:int}
 	 */
-	public static function classify( $result ) {
+	public static function classify( $result, $reached = true ) {
 		if ( \is_wp_error( $result ) ) {
 			// WP_Http turns transport failures into http_request_failed with
 			// the transport's message (class-wp-http.php:424); cURL's names
-			// its errno (Requests Transport/Curl.php:491).
-			$errno = \preg_match( '/^cURL error (\d+):/', $result->get_error_message(), $match ) ? (int) $match[1] : 0;
+			// its errno (Requests Transport/Curl.php:491). A blocked host is
+			// http_request_not_executed (class-wp-http.php:284). An error
+			// WordPress never ran came from a pre_http_request filter.
+			$errno    = \preg_match( '/^cURL error (\d+):/', $result->get_error_message(), $match ) ? (int) $match[1] : 0;
+			$not_sent = ! $reached
+				|| 'http_request_not_executed' === $result->get_error_code()
+				|| \in_array( $errno, self::NEVER_CONNECTED, true );
 
 			return array(
-				'state'  => \in_array( $errno, self::NEVER_CONNECTED, true ) ? 'failed' : 'unknown',
+				'state'  => $not_sent ? 'failed' : 'unknown',
 				'status' => 0,
 				'error'  => $errno > 0 ? 'curl_' . $errno : (string) $result->get_error_code(),
 			);
@@ -196,7 +233,8 @@ class Receipts {
 	 * Send an unknown or failed delivery again, on purpose.
 	 *
 	 * An accepted receipt, the parent's remote ID or a sent record, is
-	 * reconciled first and blocks the send.
+	 * reconciled first and blocks the send. So does a send still in flight:
+	 * a sending record younger than STALE_AFTER owns the claim.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return array The receipt afterwards.
@@ -223,6 +261,11 @@ class Receipts {
 				)
 			);
 			return self::get( $post_id );
+		}
+
+		if ( isset( $record['state'] ) && 'sending' === $record['state'] ) {
+			// get() reads a stale sending record as unknown, so this one is live.
+			return $record;
 		}
 
 		$attempts = isset( $record['attempts'] ) ? (int) $record['attempts'] : 0;
