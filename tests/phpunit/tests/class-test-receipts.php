@@ -561,6 +561,8 @@ class Test_Receipts extends WP_UnitTestCase {
 		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$GLOBALS['post'] = \get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- post.php sets it; the test stands in.
 		\set_current_screen( 'post' );
+		// Core marks the post screen as the block editor by default.
+		\get_current_screen()->is_block_editor( false );
 
 		\ob_start();
 		\do_action( 'admin_notices' );
@@ -569,7 +571,12 @@ class Test_Receipts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'ended without a clear answer', $html );
 		$this->assertSame( 'rss_chat_routing_retry', self::retry_link( $html )['action'] ?? '' );
 
+		// The block editor gets a core/notices notice instead of the admin notice.
 		\get_current_screen()->is_block_editor( true );
+		\ob_start();
+		\do_action( 'admin_notices' );
+		$this->assertStringNotContainsString( 'ended without a clear answer', (string) \ob_get_clean() );
+
 		Editor::enqueue();
 		$after = \implode( "\n", (array) \wp_scripts()->get_data( 'rss-chat-routing-editor', 'after' ) );
 
