@@ -44,7 +44,7 @@ A play, wish, acquisition or review is a `post`, so it's sent or held like any o
 | **Include in RSS Chat** | Sent, in every send mode |
 | **Exclude from RSS Chat** | Held, in every send mode |
 
-To send only plays, pick **Decide by post format and kind** and set **Default post kind** to Play. A format default can catch more than you meant: with Post Formats for Block Themes active, plays, wishes and acquisitions get the Status format, so **Default post format: Status** sends all three.
+To send only plays, pick **Decide by post format and kind** and set **Default post kind** to Play. A format default can catch more than you meant: with Post Formats for Block Themes active, plays, wishes and acquisitions get the Status format, so **Default post format: Status** sends all three. No test runs both plugins together; this follows from hook order. Post Formats for Block Themes sets Status on `save_post` and when the kind is set, and this plugin reads the format later, at `wp_after_insert_post` and `rest_after_insert_post` (`includes/class-router.php`, lines 55 and 58).
 
 The item sent to rss.chat links to the activity's own page. Routing never changes the activity's format, kind, route or game details.
 
@@ -54,7 +54,7 @@ Nothing changes. This plugin stores nothing about the catalog, and each activity
 
 ### What the tests prove
 
-`tests/phpunit/tests/class-test-game-activity-routing.php` runs 33 tests against the real RSS Chat plugin, with the rss.chat request stubbed. Each of the 4 activity kinds runs 8 routing cases, and the sent acquisition never contains its price. One more test publishes, updates, pushes and feeds a catalog record and checks it's never sent. Post Kinds and Games Collector aren't loaded in that suite: it registers the `kind` taxonomy and the `gc_game` post type by name. Publishing a game activity through the REST API isn't tested; it reaches the same routing decision.
+`tests/phpunit/tests/class-test-game-activity-routing.php` runs 33 tests against the real RSS Chat plugin, with the rss.chat request stubbed. Each of the 4 activity kinds runs 8 routing cases, and the sent acquisition never contains its price. One more test publishes, updates, pushes and feeds a catalog record and checks it's never sent. Post Kinds and Games Collector aren't loaded in that suite: it registers the `kind` taxonomy and the `gc_game` post type by name. Publishing a game activity through the REST API isn't tested. Read from the code, not tested: a REST publish reaches the same routing decision, because the router also opens on `rest_after_insert_post` (`includes/class-router.php`, line 58).
 
 ## RSS Chat filters this plugin answers
 
