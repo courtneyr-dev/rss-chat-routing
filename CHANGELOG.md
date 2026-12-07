@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Docs: the Compatibility reference covers Games Collector: catalog records are never sent,
+  game activities follow Inherit, Include and Exclude, and nothing changes when Games Collector
+  is removed.
+
 ### Fixed
 
 - A Mark created through Daymark's create request (`POST /daymark/v1/marks`) is no longer sent

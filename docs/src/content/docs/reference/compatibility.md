@@ -1,6 +1,6 @@
 ---
 title: Compatibility
-description: "What RSS Chat Routing 0.4.0 requires, which plugins it works with, and which RSS Chat filters it answers."
+description: "What RSS Chat Routing 0.4.0 requires, which plugins it works with, how it treats Games Collector and game activities, and which RSS Chat filters it answers."
 ---
 
 ## Requirements
@@ -25,6 +25,36 @@ The two agent abilities (`get-route`, `set-route`) need the WordPress Abilities 
 | [Post Formats for Block Themes](https://github.com/courtneyr-dev/post-formats-for-block-themes) | Not required; core post formats work alone. Note that its format detector can assign a format when you pick none, which affects **Decide by post format and kind**. |
 
 Tested together with ActivityPub, ATmosphere, IndieAuth, and IndieWeb active at the same time (`tests/e2e-env/combo/run-combo-e2e.sh`).
+
+## Games Collector and game activities
+
+[Games Collector](https://github.com/jazzsequence/games-collector) keeps a catalog of the games you own, as `gc_game` records. [Post Kinds for IndieWeb](https://github.com/courtneyr-dev/post-kinds-for-indieweb) records plays, wishes, acquisitions and reviews as ordinary posts with a kind. RSS Chat Routing contains no Games Collector code and needs no setting for it.
+
+### Catalog records are never sent
+
+The router decides only for a published `post` (`includes/class-router.php`, line 220), and `Rules::is_eligible()` refuses anything else (`includes/class-rules.php`, lines 355–370). So a `gc_game` record isn't sent on publish, on update, through a Micropub push or in the feed, even with **Include in RSS Chat** set on it, a kind your rules send, or RSS Chat's own settings listing its post type.
+
+### Game activities follow your rules
+
+A play, wish, acquisition or review is a `post`, so it's sent or held like any other post:
+
+| Choice on the activity | Result |
+|---|---|
+| None | Your **When to send posts** setting decides |
+| **Include in RSS Chat** | Sent, in every send mode |
+| **Exclude from RSS Chat** | Held, in every send mode |
+
+To send only plays, pick **Decide by post format and kind** and set **Default post kind** to Play. A format default can catch more than you meant: with Post Formats for Block Themes active, plays, wishes and acquisitions get the Status format, so **Default post format: Status** can send all three. No test runs both plugins together. Read from code, not tested: this plugin reads the format at `wp_after_insert_post` and `rest_after_insert_post` (`includes/class-router.php`, lines 55 and 58). A kind sent with the save request gets Status first, but Post Kinds sets a kind taken from the post's first block on `wp_after_insert_post`, at or after that read, so the first publish of such a post may be decided before it's Status.
+
+The item sent to rss.chat links to the activity's own page. Routing never changes the activity's format, kind, route or game details.
+
+### With Games Collector absent or removed
+
+Nothing changes. This plugin stores nothing about the catalog, and each activity keeps its own `_rss_chat_routing` choice after Games Collector is deactivated or deleted.
+
+### What the tests prove
+
+`tests/phpunit/tests/class-test-game-activity-routing.php` runs 33 tests against the real RSS Chat plugin, with the rss.chat request stubbed. Each of the 4 activity kinds runs 8 routing cases, and the sent acquisition never contains its price. One more test publishes, updates, pushes and feeds a catalog record and checks it's never sent. Post Kinds and Games Collector aren't loaded in that suite: it registers the `kind` taxonomy and the `gc_game` post type by name. Publishing a game activity through the REST API isn't tested. Read from the code, not tested: a REST publish reaches the same routing decision, because the router also opens on `rest_after_insert_post` (`includes/class-router.php`, line 58).
 
 ## RSS Chat filters this plugin answers
 
