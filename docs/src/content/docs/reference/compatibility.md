@@ -44,7 +44,7 @@ A play, wish, acquisition or review is a `post`, so it's sent or held like any o
 | **Include in RSS Chat** | Sent, in every send mode |
 | **Exclude from RSS Chat** | Held, in every send mode |
 
-To send only plays, pick **Decide by post format and kind** and set **Default post kind** to Play. A format default can catch more than you meant: with Post Formats for Block Themes active, plays, wishes and acquisitions get the Status format, so **Default post format: Status** sends all three. No test runs both plugins together; this follows from hook order. Post Formats for Block Themes sets Status on `save_post` and when the kind is set, and this plugin reads the format later, at `wp_after_insert_post` and `rest_after_insert_post` (`includes/class-router.php`, lines 55 and 58).
+To send only plays, pick **Decide by post format and kind** and set **Default post kind** to Play. A format default can catch more than you meant: with Post Formats for Block Themes active, plays, wishes and acquisitions get the Status format, so **Default post format: Status** can send all three. No test runs both plugins together. Read from code, not tested: this plugin reads the format at `wp_after_insert_post` and `rest_after_insert_post` (`includes/class-router.php`, lines 55 and 58). A kind sent with the save request gets Status first, but Post Kinds sets a kind taken from the post's first block on `wp_after_insert_post`, at or after that read, so the first publish of such a post may be decided before it's Status.
 
 The item sent to rss.chat links to the activity's own page. Routing never changes the activity's format, kind, route or game details.
 
