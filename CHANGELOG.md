@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Both abilities declare `open_world` as false: reading or changing a post's route contacts nothing
+  outside the site. WordPress 7.3 adds this annotation, and WordPress 7.2 and earlier ignore it.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
