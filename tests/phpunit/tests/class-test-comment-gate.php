@@ -368,6 +368,61 @@ class Test_Comment_Gate extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Links and bold text in an imported reply survive cleaning, and code
+	 * doesn't, with either wp_kses() parser. WordPress 7.2 uses a new parser
+	 * and keeps the old one behind a filter. Older versions ignore the filter.
+	 *
+	 * @dataProvider data_kses_parsers
+	 *
+	 * @param string $force_old_parser Callback for the filter.
+	 */
+	public function test_a_backfeed_import_keeps_links_and_drops_code( $force_old_parser ) {
+		// WordPress cleans a comment itself on update, unless the current user
+		// and the comment's author may both post any HTML. An import has no
+		// author, but giving this one an administrator leaves only the gate.
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		\wp_set_current_user( $admin );
+		$this->assertFalse( \has_filter( 'pre_comment_content', 'wp_filter_kses' ), 'precondition: WordPress is not cleaning it' );
+		$this->assertTrue( \user_can( $admin, 'unfiltered_html' ), 'precondition: WordPress will not clean it on update' );
+		\add_filter( 'wp_kses_force_legacy_parser', $force_old_parser, 20 );
+
+		Backfeed::$importing = true;
+
+		$comment_id = (int) \wp_insert_comment(
+			array(
+				'comment_post_ID'  => $this->synced_post,
+				'comment_content'  => '<p><strong>Hi</strong> <a href="https://example.org/?a=1&amp;b=2" onclick="alert(1)">good</a> <a href="javascript:alert(2)">bad</a><img src="x" onerror="alert(3)"><script>alert(4)</script></p>',
+				'user_id'          => $admin,
+				'comment_author'   => 'a',
+				'comment_approved' => 1,
+				'comment_type'     => 'comment',
+			)
+		);
+
+		Backfeed::$importing = false;
+
+		$content = \get_comment( $comment_id )->comment_content;
+
+		$this->assertStringContainsString( '<strong>Hi</strong>', $content );
+		$this->assertStringContainsString( 'href="https://example.org/?a=1&amp;b=2"', $content );
+		foreach ( array( 'onclick', 'javascript:', '<img', 'onerror', '<script', '<p>' ) as $unwanted ) {
+			$this->assertStringNotContainsString( $unwanted, $content );
+		}
+	}
+
+	/**
+	 * The two wp_kses() parsers.
+	 *
+	 * @return array[]
+	 */
+	public function data_kses_parsers() {
+		return array(
+			'new parser, the default since 7.2' => array( '__return_false' ),
+			'old parser'                        => array( '__return_true' ),
+		);
+	}
+
+	/**
 	 * With Backfeed::$importing off, an ordinary comment is left exactly as
 	 * inserted: this gate only touches rows flagged as backfeed imports.
 	 */
