@@ -25,6 +25,6 @@
 	"scripts": {
 		"lint": [ "vendor/bin/phpcs" ],
 		"lint:fix": [ "vendor/bin/phpcbf" ],
-		"test": [ "vendor/bin/phpunit" ]
+		"test": [ "bin/fetch-rss-chat.sh", "vendor/bin/phpunit" ]
 	}
 }

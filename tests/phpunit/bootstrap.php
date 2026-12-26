@@ -19,8 +19,11 @@ if ( ! file_exists( $_tests_dir . '/includes/functions.php' ) ) {
 }
 
 $_parent_dir = getenv( 'RSS_CHAT_DIR' );
-if ( ! $_parent_dir || ! file_exists( $_parent_dir . '/rss-chat.php' ) ) {
-	echo "Could not find rss-chat.php, set RSS_CHAT_DIR to a checkout of pfefferle/wordpress-rss-chat.\n";
+if ( ! $_parent_dir ) {
+	$_parent_dir = dirname( __DIR__, 2 ) . '/vendor/wordpress-rss-chat'; // From bin/fetch-rss-chat.sh.
+}
+if ( ! file_exists( $_parent_dir . '/rss-chat.php' ) ) {
+	echo "Could not find $_parent_dir/rss-chat.php. Run `composer test`, or set RSS_CHAT_DIR to a checkout of pfefferle/wordpress-rss-chat.\n";
 	exit( 1 );
 }
 

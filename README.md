@@ -103,9 +103,10 @@ The PHPUnit suite loads the real RSS Chat plugin and asserts on whether it actua
 ```bash
 composer install
 WP_TESTS_DIR=~/.wp-tests/wordpress-tests-lib \
-RSS_CHAT_DIR=/path/to/wordpress-rss-chat \
-vendor/bin/phpunit
+composer test
 ```
+
+`composer test` fetches RSS Chat at the commit CI uses. To test another copy, set `RSS_CHAT_DIR` to its path.
 
 The editor panel has a headless harness that drives the real script through a stubbed `wp` global:
 
