@@ -156,8 +156,8 @@ class Abilities {
 	/**
 	 * Execute the route read.
 	 *
-	 * @param array $input Validated ability input.
-	 * @return array
+	 * @param array{post_id: positive-int} $input Validated ability input.
+	 * @return array<string, mixed>
 	 */
 	public static function execute_get_route( $input ) {
 		$post_id  = (int) $input['post_id'];
@@ -178,8 +178,8 @@ class Abilities {
 	/**
 	 * Execute a route change or dry run.
 	 *
-	 * @param array $input Validated ability input.
-	 * @return array|\WP_Error
+	 * @param array{post_id: positive-int, route: string, dry_run?: bool} $input Validated ability input.
+	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function execute_set_route( $input ) {
 		if ( ! self::set_route_enabled() ) {
@@ -283,7 +283,7 @@ class Abilities {
 	/**
 	 * Schema for get-route input.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	private static function get_route_input_schema() {
 		return array(
@@ -302,7 +302,7 @@ class Abilities {
 	/**
 	 * Schema for get-route output.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	private static function get_route_output_schema() {
 		return array(
@@ -330,7 +330,7 @@ class Abilities {
 	/**
 	 * Schema for set-route input.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	private static function set_route_input_schema() {
 		return array(
@@ -357,7 +357,7 @@ class Abilities {
 	/**
 	 * Schema for set-route output.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	private static function set_route_output_schema() {
 		return array(

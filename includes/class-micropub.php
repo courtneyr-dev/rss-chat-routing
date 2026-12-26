@@ -57,13 +57,13 @@ class Micropub {
 	 * earlier explicit choice survives. Invalid values are dropped, never
 	 * coerced into anything truthy.
 	 *
-	 * @param array $input Original Micropub request body.
-	 * @param array $args  wp_insert_post args, including ID.
+	 * @param array<string, mixed> $input Original Micropub request body.
+	 * @param array<string, mixed> $args  wp_insert_post args, including ID.
 	 * @return void
 	 */
 	public static function apply_override( $input, $args ) {
 		$post_id = self::post_id( $args );
-		if ( 0 === $post_id ) {
+		if ( $post_id < 1 ) {
 			return;
 		}
 
@@ -88,8 +88,8 @@ class Micropub {
 	 * Evaluate the routing decision now that bridges have set format, kind,
 	 * and override, and push through the parent when it says send.
 	 *
-	 * @param array $input Original Micropub request body.
-	 * @param array $args  wp_insert_post args, including ID.
+	 * @param array<string, mixed> $input Original Micropub request body.
+	 * @param array<string, mixed> $args  wp_insert_post args, including ID.
 	 * @return void
 	 */
 	public static function route_late( $input, $args ) {

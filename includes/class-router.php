@@ -119,7 +119,7 @@ class Router {
 	 * the markdown body only in the feed, where content filters can run.
 	 *
 	 * @param \WP_Post $post Post.
-	 * @return array|null
+	 * @return array{origin: string, comments_count: int, comments_url: string}|null
 	 */
 	public static function feed_provenance( $post ) {
 		if ( ! Rules::is_eligible( $post ) ) {
@@ -169,9 +169,9 @@ class Router {
 	/**
 	 * Put the canonical permalink on the item, for parents that ask.
 	 *
-	 * @param array    $item The item payload.
-	 * @param \WP_Post $post The post being pushed.
-	 * @return array
+	 * @param array<string, mixed> $item The item payload.
+	 * @param \WP_Post             $post The post being pushed.
+	 * @return array<string, mixed>
 	 */
 	public static function filter_post_item( $item, $post ) {
 		if ( empty( $item['link'] ) && $post instanceof \WP_Post ) {

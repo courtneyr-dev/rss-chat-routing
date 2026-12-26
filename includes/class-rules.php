@@ -96,7 +96,7 @@ class Rules {
 	 * Default settings. The chat default format IS the parent plugin's stock
 	 * behavior, so a fresh install changes nothing.
 	 *
-	 * @return array
+	 * @return array{send_mode: string, default_format: string, default_kind: string, reply_import: string, legacy_all: bool}
 	 */
 	public static function defaults() {
 		return array(
@@ -113,7 +113,7 @@ class Rules {
 	 * mode, an install on the retired "send every post" setting reads as
 	 * opt out (the same behavior); anything else reads as rules.
 	 *
-	 * @param array $value Stored or submitted settings.
+	 * @param array<mixed> $value Stored or submitted settings.
 	 * @return string
 	 */
 	private static function resolve_send_mode( array $value ) {
@@ -135,7 +135,7 @@ class Rules {
 	 * settings screen is saved once — never silently stop syndicating an
 	 * existing install. kinds[] contributes its first slug as default_kind.
 	 *
-	 * @return array
+	 * @return array{send_mode: string, default_format: string, default_kind: string, reply_import: string, legacy_all: bool}
 	 */
 	public static function settings() {
 		$stored = \get_option( self::OPTION, array() );
@@ -163,8 +163,8 @@ class Rules {
 	/**
 	 * Map a stored 0.1.0 option to the current shape.
 	 *
-	 * @param array $stored Stored legacy option.
-	 * @return array
+	 * @param array<mixed> $stored Stored legacy option.
+	 * @return array{default_format: string, default_kind: string, legacy_all: bool}
 	 */
 	private static function upgrade_legacy_shape( array $stored ) {
 		$mode  = isset( $stored['mode'] ) ? (string) $stored['mode'] : 'format';
@@ -184,7 +184,7 @@ class Rules {
 	 * legacy_all: the admin has now seen and confirmed the new model.
 	 *
 	 * @param mixed $value Submitted value.
-	 * @return array
+	 * @return array{send_mode: string, default_format: string, default_kind: string, reply_import: string, legacy_all: bool}
 	 */
 	public static function sanitize( $value ) {
 		$value = \is_array( $value ) ? $value : array();
@@ -274,7 +274,7 @@ class Rules {
 	 * @return array{send: bool, reason: string}
 	 */
 	public static function decision( $post ) {
-		if ( ! self::is_eligible( $post ) ) {
+		if ( ! $post instanceof \WP_Post || ! self::is_eligible( $post ) ) {
 			return array(
 				'send'   => false,
 				'reason' => 'ineligible',

@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Both abilities declare `open_world` as false: reading or changing a post's route contacts nothing
   outside the site. WordPress 7.3 adds this annotation, and WordPress 7.2 and earlier ignore it.
 
+### Fixed
+
+- Adding the permalink to a post on its way to rss.chat no longer stops with a PHP error when the
+  request URL has a nested query value. That request now goes through unchanged.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

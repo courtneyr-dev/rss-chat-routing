@@ -1,0 +1,18 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	phpVersion:
+		min: 70400
+		max: 80599
+	paths:
+		- includes/
+		- rss-chat-routing.php
+		- uninstall.php
+	# RSS Chat itself, which bin/fetch-rss-chat.sh puts here.
+	scanDirectories:
+		- vendor/wordpress-rss-chat/includes
+	# WordPress and filters can pass values the PHPDoc doesn't promise, so
+	# runtime type checks on them aren't dead code.
+	treatPhpDocTypesAsCertain: false

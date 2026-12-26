@@ -253,7 +253,7 @@ class Settings {
 	/**
 	 * The four send modes, with plain descriptions.
 	 *
-	 * @return array
+	 * @return array<string, array{title: string, help: string}>
 	 */
 	public static function send_mode_choices() {
 		return array(
@@ -279,7 +279,7 @@ class Settings {
 	/**
 	 * The three reply-import modes, with plain descriptions.
 	 *
-	 * @return array
+	 * @return array<string, array{title: string, help: string}>
 	 */
 	public static function reply_import_choices() {
 		return array(

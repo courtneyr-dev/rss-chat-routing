@@ -220,7 +220,7 @@ class Comment_Gate {
 	 * @param string           $content  Comment content.
 	 * @param string           $author   Comment author name.
 	 * @param string           $url      Comment author URL.
-	 * @param string           $approved Comment approval status.
+	 * @param non-empty-string $approved Comment approval status.
 	 * @return void
 	 */
 	private static function apply_to_comment( $comment, $content, $author, $url, $approved ) {
