@@ -83,6 +83,6 @@ Deleting the plugin on the Plugins screen removes its two settings. On a network
 | `_rss_chat_routing_receipts` post meta | When a post was sent and how the send ended | Kept |
 | `rss_chat_routing_claim_*` options | One marker per post that was sent or may have been sent | Kept |
 
-The last two stop a post from being sent twice. If rss.chat doesn't answer in time, nobody knows whether the post arrived, so the marker holds it back, even after you install the plugin again.
+The last two stop a post from being sent twice. If rss.chat doesn't answer in time, nobody knows whether the post arrived, so the marker holds it back, even after you install the plugin again. The marker only works while RSS Chat Routing is active: on its own, RSS Chat sends a published chat-format post on any save unless the post has an rss.chat ID, and a send that timed out leaves no ID, so editing that post could send it again.
 
 Data that belongs to the RSS Chat plugin, such as your rss.chat account, isn't touched.
