@@ -108,6 +108,7 @@ class Test_Abilities extends \WP_UnitTestCase {
 				'readonly'    => true,
 				'destructive' => false,
 				'idempotent'  => true,
+				'open_world'  => false,
 			),
 			'show_in_rest' => true,
 			'mcp'          => array( 'public' => true ),
@@ -117,6 +118,7 @@ class Test_Abilities extends \WP_UnitTestCase {
 				'readonly'    => false,
 				'destructive' => false,
 				'idempotent'  => true,
+				'open_world'  => false,
 			),
 			'show_in_rest' => true,
 			'mcp'          => array( 'public' => false ),
@@ -130,15 +132,61 @@ class Test_Abilities extends \WP_UnitTestCase {
 			$expected_set['public'] = false;
 		}
 
-		// WordPress 7.3 adds an `open_world` annotation to every ability, null
-		// unless the ability declares it.
-		if ( \array_key_exists( 'open_world', $get->get_meta()['annotations'] ) ) {
-			$expected_get['annotations']['open_world'] = null;
-			$expected_set['annotations']['open_world'] = null;
-		}
-
 		$this->assertSame( $expected_get, $get->get_meta() );
 		$this->assertSame( $expected_set, $set->get_meta() );
+	}
+
+	/**
+	 * Every ability's `open_world` annotation matches what it does. Each one
+	 * runs for real on a published post while the test watches for an HTTP
+	 * request, an email, and the pings WordPress queues for a published post.
+	 */
+	public function test_open_world_matches_what_each_ability_does() {
+		$this->require_abilities_api();
+
+		$inputs = array(
+			'rss-chat-routing/get-route' => array(),
+			'rss-chat-routing/set-route' => array(
+				'route'   => 'include',
+				'dry_run' => false,
+			),
+		);
+
+		\wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		\update_option( Abilities::OPTION_SET_ROUTE, true );
+
+		$emails = 0;
+		\add_filter(
+			'pre_wp_mail',
+			static function () use ( &$emails ) {
+				++$emails;
+				return true;
+			}
+		);
+
+		$declared = array();
+		$observed = array();
+		foreach ( \wp_get_abilities() as $ability ) {
+			$name = $ability->get_name();
+			if ( 0 !== \strpos( $name, 'rss-chat-routing/' ) ) {
+				continue;
+			}
+			$this->assertArrayHasKey( $name, $inputs, $name . ' needs an input here.' );
+
+			$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+			\wp_clear_scheduled_hook( 'do_pings' );
+			$this->http_requests = 0;
+			$emails              = 0;
+
+			$result = $ability->execute( array( 'post_id' => $post_id ) + $inputs[ $name ] );
+			$this->assertIsArray( $result, $name . ' ran.' );
+
+			$declared[ $name ] = $ability->get_meta()['annotations']['open_world'] ?? null;
+			$observed[ $name ] = $this->http_requests > 0 || $emails > 0 || false !== \wp_next_scheduled( 'do_pings' );
+		}
+
+		$this->assertCount( 2, $observed );
+		$this->assertSame( $observed, $declared, 'Each ability declares whether it reaches outside the site.' );
 	}
 
 	/**
