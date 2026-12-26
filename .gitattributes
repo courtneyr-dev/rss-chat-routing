@@ -5,6 +5,7 @@
 /.github export-ignore
 /.gitignore export-ignore
 /.distignore export-ignore
+/bin export-ignore
 /tests export-ignore
 /vendor export-ignore
 /composer.json export-ignore
