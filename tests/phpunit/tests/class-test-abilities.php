@@ -130,6 +130,13 @@ class Test_Abilities extends \WP_UnitTestCase {
 			$expected_set['public'] = false;
 		}
 
+		// WordPress 7.3 adds an `open_world` annotation to every ability, null
+		// unless the ability declares it.
+		if ( \array_key_exists( 'open_world', $get->get_meta()['annotations'] ) ) {
+			$expected_get['annotations']['open_world'] = null;
+			$expected_set['annotations']['open_world'] = null;
+		}
+
 		$this->assertSame( $expected_get, $get->get_meta() );
 		$this->assertSame( $expected_set, $set->get_meta() );
 	}
