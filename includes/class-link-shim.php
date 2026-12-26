@@ -121,9 +121,9 @@ class Link_Shim {
 	/**
 	 * Rewrite a candidate /newpost request to carry the permalink.
 	 *
-	 * @param mixed  $response Short-circuit value from earlier filters.
-	 * @param array  $args     Request args.
-	 * @param string $url      Request URL.
+	 * @param mixed                $response Short-circuit value from earlier filters.
+	 * @param array<string, mixed> $args     Request args.
+	 * @param string               $url      Request URL.
 	 * @return mixed The re-issued response, or $response untouched.
 	 */
 	public static function intercept( $response, $args, $url ) {
@@ -139,11 +139,13 @@ class Link_Shim {
 
 		$query = array();
 		\parse_str( (string) \wp_parse_url( $url, PHP_URL_QUERY ), $query );
-		if ( ! isset( $query['jsontext'] ) ) {
+		// Only a flat query can be encoded again below.
+		$params = \array_filter( $query, 'is_string' );
+		if ( ! isset( $params['jsontext'] ) || \count( $params ) !== \count( $query ) ) {
 			return $response;
 		}
 
-		$item = \json_decode( $query['jsontext'], true );
+		$item = \json_decode( $params['jsontext'], true );
 		if ( ! \is_array( $item ) || isset( $item['link'] ) || isset( $item['inReplyTo'] ) ) {
 			// Comment replies and already-linked items pass through as-is.
 			return $response;
@@ -154,11 +156,11 @@ class Link_Shim {
 			return $response;
 		}
 
-		$item['link']      = $permalink;
-		$query['jsontext'] = (string) \wp_json_encode( $item );
+		$item['link']       = $permalink;
+		$params['jsontext'] = (string) \wp_json_encode( $item );
 
 		$base    = \strtok( $url, '?' );
-		$new_url = \add_query_arg( \array_map( 'rawurlencode', $query ), $base );
+		$new_url = \add_query_arg( \array_map( 'rawurlencode', $params ), $base );
 
 		self::$reissuing = true;
 		$result          = \wp_remote_request( $new_url, $args );

@@ -200,6 +200,19 @@ class Test_Syndication_Paths extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A /newpost URL with a nested query value passes through unchanged.
+	 */
+	public function test_a_nested_query_value_passes_through() {
+		\RSS_Chat_Routing\Link_Shim::set_candidate( self::factory()->post->create() );
+		$url    = \RSS_Chat\Plugin::server_url() . '/newpost?jsontext=%7B%22title%22%3A%22x%22%7D&extra%5B%5D=1';
+		$result = \RSS_Chat_Routing\Link_Shim::intercept( false, array(), $url );
+		\RSS_Chat_Routing\Link_Shim::clear_candidate();
+
+		$this->assertFalse( $result );
+		$this->assertCount( 0, $this->payloads );
+	}
+
+	/**
 	 * A stock chat push also carries the permalink.
 	 */
 	public function test_a_stock_chat_push_also_carries_the_permalink() {
