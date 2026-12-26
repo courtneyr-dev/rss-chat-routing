@@ -21,7 +21,9 @@ WP_CORE_DIR=${WP_CORE_DIR-$TMPDIR/wordpress/}
 
 download() {
     if [ `which curl` ]; then
-        curl -s "$1" > "$2";
+        # -f fails on an error page instead of saving it. Try 4 times, 5 seconds apart.
+        # No -L: the db.php address redirects, and following it would install a database drop-in.
+        curl -fsS --retry 3 --retry-delay 5 --retry-max-time 120 --retry-all-errors -o "$2" "$1"
     elif [ `which wget` ]; then
         wget -nv -O "$2" "$1"
     fi
@@ -40,7 +42,8 @@ elif [[ $WP_VERSION == 'nightly' || $WP_VERSION == 'trunk' ]]; then
 	WP_TESTS_TAG="trunk"
 else
 	# http serves a single offer, whereas https serves multiple. we only want one
-	download http://api.wordpress.org/core/version-check/1.7/ /tmp/wp-latest.json
+	# Stop here on failure: set -e isn't on yet, and an older copy could still be on disk.
+	download http://api.wordpress.org/core/version-check/1.7/ /tmp/wp-latest.json || exit 1
 	grep '[0-9]+\.[0-9]+(\.[0-9]+)?' /tmp/wp-latest.json
 	LATEST_VERSION=$(grep -o '"version":"[^"]*' /tmp/wp-latest.json | sed 's/"version":"//')
 	if [[ -z "$LATEST_VERSION" ]]; then
