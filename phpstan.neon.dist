@@ -9,6 +9,7 @@ parameters:
 	paths:
 		- includes/
 		- rss-chat-routing.php
+		- uninstall.php
 	# RSS Chat itself, which bin/fetch-rss-chat.sh puts here.
 	scanDirectories:
 		- vendor/wordpress-rss-chat/includes
