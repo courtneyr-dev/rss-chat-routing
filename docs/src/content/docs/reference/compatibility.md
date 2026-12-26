@@ -71,4 +71,18 @@ These filters are in RSS Chat's `main` branch since 2026-09-11. For an older cop
 
 ## Removing the plugin
 
-Deactivating RSS Chat Routing returns RSS Chat to its own rule: only chat-format posts are sent. The `rss_chat_routing` option and the `_rss_chat_routing` post meta stay in the database.
+Deactivating RSS Chat Routing returns RSS Chat to its own rule: only chat-format posts are sent. Everything the plugin stored stays in the database.
+
+Deleting the plugin on the Plugins screen removes its two settings. On a network, it removes them from every site.
+
+| Stored data | What it holds | After you delete the plugin |
+|---|---|---|
+| `rss_chat_routing` option | The settings screen's choices | Removed |
+| `rss_chat_routing_ability_set_route` option | The agent abilities switch | Removed |
+| `_rss_chat_routing` post meta | The include or exclude choice on a post | Kept |
+| `_rss_chat_routing_receipts` post meta | When a post was sent and how the send ended | Kept |
+| `rss_chat_routing_claim_*` options | One marker per post that was sent or may have been sent | Kept |
+
+The last two stop a post from being sent twice. If rss.chat doesn't answer in time, nobody knows whether the post arrived, so the marker holds it back, even after you install the plugin again.
+
+Data that belongs to the RSS Chat plugin, such as your rss.chat account, isn't touched.

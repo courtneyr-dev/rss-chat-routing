@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Deleting the plugin removes its two settings, on every site of a network. The include or exclude
+  choice on each post stays, and so does the record of what was sent, so installing the plugin
+  again can't send a post twice after a timeout.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
