@@ -63,9 +63,9 @@ class Daymark {
 	/**
 	 * Start holding when Daymark's create request begins.
 	 *
-	 * @param mixed            $response Response so far.
-	 * @param array            $handler  Route handler.
-	 * @param \WP_REST_Request $request  Request.
+	 * @param mixed                $response Response so far.
+	 * @param array<string, mixed> $handler  Route handler.
+	 * @param \WP_REST_Request     $request  Request.
 	 * @return mixed
 	 */
 	public static function begin( $response, $handler, $request ) {
@@ -84,9 +84,9 @@ class Daymark {
 	/**
 	 * Stop holding when that request ends.
 	 *
-	 * @param mixed            $response Response.
-	 * @param array            $handler  Route handler.
-	 * @param \WP_REST_Request $request  Request.
+	 * @param mixed                $response Response.
+	 * @param array<string, mixed> $handler  Route handler.
+	 * @param \WP_REST_Request     $request  Request.
 	 * @return mixed
 	 */
 	public static function end( $response, $handler, $request ) {
@@ -122,7 +122,7 @@ class Daymark {
 		}
 
 		self::$classified[ $post_id ] = true;
-		self::store_requested_choice( $post_id );
+		self::store_requested_choice( $post_id, self::$request );
 	}
 
 	/**
@@ -130,11 +130,12 @@ class Daymark {
 	 * known value, the post has no stored choice yet, and the user can edit
 	 * the post. Inherit stores nothing.
 	 *
-	 * @param int $post_id Mark post ID.
+	 * @param int              $post_id Mark post ID.
+	 * @param \WP_REST_Request $request Daymark's create request.
 	 * @return void
 	 */
-	private static function store_requested_choice( $post_id ) {
-		$meta = self::$request->get_param( 'meta' );
+	private static function store_requested_choice( $post_id, $request ) {
+		$meta = $request->get_param( 'meta' );
 		if ( ! \is_array( $meta ) || ! isset( $meta[ Rules::META_KEY ] ) || ! \is_string( $meta[ Rules::META_KEY ] ) ) {
 			return;
 		}

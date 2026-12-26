@@ -95,10 +95,10 @@ class Receipts {
 	 * every request it runs, and for a blocked host or a bad URL, but not
 	 * when a pre_http_request filter answers instead (class-wp-http.php:259-422).
 	 *
-	 * @param mixed  $response HTTP response or WP_Error.
-	 * @param string $context  Context.
-	 * @param string $transport Transport class.
-	 * @param array  $args     Request args.
+	 * @param mixed                $response HTTP response or WP_Error.
+	 * @param string               $context  Context.
+	 * @param string               $transport Transport class.
+	 * @param array<string, mixed> $args     Request args.
 	 * @return void
 	 */
 	public static function reached( $response, $context, $transport, $args ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- action signature.
@@ -110,9 +110,9 @@ class Receipts {
 	/**
 	 * The parent is about to send this post: its own guards have passed.
 	 *
-	 * @param array    $item The item payload.
-	 * @param \WP_Post $post The post.
-	 * @return array
+	 * @param array<string, mixed> $item The item payload.
+	 * @param \WP_Post             $post The post.
+	 * @return array<string, mixed>
 	 */
 	public static function arm( $item, $post ) {
 		self::$armed = $post instanceof \WP_Post ? (int) $post->ID : 0;
@@ -122,9 +122,9 @@ class Receipts {
 	/**
 	 * Claim the delivery, send it, and record how it ended.
 	 *
-	 * @param mixed  $response Short-circuit value from earlier filters.
-	 * @param array  $args     Request args.
-	 * @param string $url      Request URL.
+	 * @param mixed                $response Short-circuit value from earlier filters.
+	 * @param array<string, mixed> $args     Request args.
+	 * @param string               $url      Request URL.
 	 * @return mixed
 	 */
 	public static function deliver( $response, $args, $url ) {
@@ -177,8 +177,8 @@ class Receipts {
 	/**
 	 * Sort a /newpost result into sent, failed or unknown.
 	 *
-	 * @param array|\WP_Error $result  The HTTP API result.
-	 * @param bool            $reached Whether WordPress ran the request.
+	 * @param array<string, mixed>|\WP_Error $result  The HTTP API result.
+	 * @param bool                           $reached Whether WordPress ran the request.
 	 * @return array{state:string,status:int,error:string,remote_id?:int}
 	 */
 	public static function classify( $result, $reached = true ) {
@@ -237,7 +237,7 @@ class Receipts {
 	 * a sending record younger than STALE_AFTER owns the claim.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array The receipt afterwards.
+	 * @return array<string, mixed> The receipt afterwards.
 	 */
 	public static function retry( $post_id ) {
 		$post = \get_post( $post_id );
@@ -290,7 +290,7 @@ class Receipts {
 	 * reads as sent from its remote ID.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array Empty when nothing was ever sent.
+	 * @return array<string, mixed> Empty when nothing was ever sent.
 	 */
 	public static function get( $post_id ) {
 		$post_id = (int) $post_id;
@@ -334,9 +334,9 @@ class Receipts {
 	 * A full receipt record. The account is the public screenname; the email
 	 * and login code never leave the parent's option.
 	 *
-	 * @param int   $post_id Post ID.
-	 * @param array $fields  Fields to set.
-	 * @return array
+	 * @param int                  $post_id Post ID.
+	 * @param array<string, mixed> $fields  Fields to set.
+	 * @return array<string, mixed>
 	 */
 	private static function record( $post_id, array $fields ) {
 		$account = \RSS_Chat\Plugin::get_account();
@@ -360,9 +360,9 @@ class Receipts {
 	/**
 	 * Merge fields into this delivery's receipt.
 	 *
-	 * @param int    $post_id Post ID.
-	 * @param string $key     Delivery key.
-	 * @param array  $fields  Fields to set.
+	 * @param int                  $post_id Post ID.
+	 * @param string               $key     Delivery key.
+	 * @param array<string, mixed> $fields  Fields to set.
 	 * @return void
 	 */
 	private static function write( $post_id, $key, array $fields ) {

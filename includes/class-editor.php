@@ -42,8 +42,8 @@ class Editor {
 	/**
 	 * Add the route column used by the Posts list and its Quick Edit form.
 	 *
-	 * @param array $columns List table columns.
-	 * @return array
+	 * @param array<string, string> $columns List table columns.
+	 * @return array<string, string>
 	 */
 	public static function add_route_column( $columns ) {
 		$columns['rss-chat-route'] = __( 'RSS Chat route', 'rss-chat-routing' );
@@ -86,7 +86,7 @@ class Editor {
 	/**
 	 * What the author needs to act on an unknown delivery, or null.
 	 *
-	 * @param int|\WP_Post $post Post.
+	 * @param int|\WP_Post|null $post Post.
 	 * @return array{message:string,label:string,url:string}|null
 	 */
 	private static function unknown_delivery( $post ) {
@@ -258,8 +258,8 @@ class Editor {
 			'include' => array(),
 			'hold'    => array(),
 		);
-		foreach ( $query->posts as $post ) {
-			if ( ! \current_user_can( 'edit_post', $post->ID ) ) {
+		foreach ( $query->posts ?? array() as $post ) {
+			if ( ! $post instanceof \WP_Post || ! \current_user_can( 'edit_post', $post->ID ) ) {
 				continue;
 			}
 			$decision = Rules::decision( $post );
@@ -297,7 +297,7 @@ class Editor {
 					<ul class="ul-disc">
 						<?php foreach ( $posts as $post ) : ?>
 							<?php $title = \get_the_title( $post ); ?>
-							<li><a href="<?php echo \esc_url( \get_edit_post_link( $post ) ); ?>"><?php echo \esc_html( '' === $title ? __( '(no title)', 'rss-chat-routing' ) : $title ); ?></a></li>
+							<li><a href="<?php echo \esc_url( (string) \get_edit_post_link( $post ) ); ?>"><?php echo \esc_html( '' === $title ? __( '(no title)', 'rss-chat-routing' ) : $title ); ?></a></li>
 						<?php endforeach; ?>
 					</ul>
 				<?php endforeach; ?>
@@ -393,7 +393,7 @@ class Editor {
 	/**
 	 * Accept the override only from an authorized, individual Quick Edit.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param positive-int $post_id Post ID.
 	 * @return void
 	 */
 	public static function save_quick_edit( $post_id ) {
@@ -522,7 +522,7 @@ class Editor {
 	 * What the panel needs to name the defaults and compute the effective
 	 * result as the author edits format, kind, and override.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	public static function panel_data() {
 		$settings = Rules::settings();

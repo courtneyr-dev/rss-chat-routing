@@ -101,11 +101,11 @@ class Reply_Import {
 	 * turned away, which keeps that comment intact instead of
 	 * double-importing or rewriting it.
 	 *
-	 * @param array|\WP_Error $commentdata Webmention comment data.
-	 * @return array|\WP_Error
+	 * @param array<string, mixed>|\WP_Error $commentdata Webmention comment data.
+	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function reject_legacy_duplicate( $commentdata ) {
-		if ( ! \is_array( $commentdata ) || \is_wp_error( $commentdata ) ) {
+		if ( ! \is_array( $commentdata ) ) {
 			return $commentdata;
 		}
 		if ( ! empty( $commentdata['comment_ID'] ) ) {
@@ -277,7 +277,7 @@ class Reply_Import {
 	/**
 	 * What webmention mode has to work with on the current site.
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	public static function status() {
 		return array(
