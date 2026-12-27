@@ -72,6 +72,12 @@ jobs:
             PHPUnit (PHP 7.4, WP latest)
             PHPUnit (PHP 8.4, WP latest)
             Read declared minimums
+            Dependency review
+            PHPStan
+            PHPUnit (PHP 8.3, WP latest)
+            PHPUnit (PHP 8.5, WP latest)
+            PHPUnit (PHP 8.5, WP trunk)
+            Plugin Check (distribution copy)
         run: |
           clean=0; missing=""; waiting=""
           for _ in $(seq 1 90); do
