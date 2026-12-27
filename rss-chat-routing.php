@@ -3,7 +3,7 @@
  * Plugin Name:       RSS Chat Routing
  * Plugin URI:        https://github.com/courtneyr-dev/rss-chat-routing
  * Description:       Choose which posts go to rss.chat (opt in, opt out, by post format and Post Kind, or ask on every post) and bring replies home as verified Webmentions.
- * Version:           0.5.0
+ * Version:           0.6.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Courtney Robertson
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const FILE    = __FILE__;
 
 require_once __DIR__ . '/includes/class-rules.php';
@@ -71,6 +71,23 @@ function bootstrap() {
  */
 function is_parent_active() {
 	return \class_exists( '\\RSS_Chat\\Plugin' );
+}
+
+/**
+ * Whether RSS Chat is set to send Posts.
+ *
+ * RSS Chat added a choice of post types on September 21, 2026, without a new
+ * version number. Copies from before then have no such setting and always send
+ * Posts.
+ *
+ * @param string $parent_class RSS Chat's main class.
+ * @return bool
+ */
+function parent_sends_posts( $parent_class = '\\RSS_Chat\\Plugin' ) {
+	if ( ! \method_exists( $parent_class, 'supported_post_types' ) ) {
+		return true;
+	}
+	return \in_array( 'post', $parent_class::supported_post_types(), true );
 }
 
 /**
