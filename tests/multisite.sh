@@ -52,12 +52,18 @@ network core multisite-install --url="$main" --title=Network --admin_user=admin 
 network site create --slug=second --quiet
 
 failed=0
-# same <what should be true> <expected> <actual>
+# same <what should be true> <expected> <command that prints it>
+# A command that fails, fails the check, even when it prints what was expected.
 same() {
-	if [ "$2" = "$3" ]; then
-		echo "ok: $1"
+	local label="$1" expected="$2" actual
+	shift 2
+	if ! actual="$("$@")"; then
+		echo "::error::Not true: $label (the command failed: $*)"
+		failed=1
+	elif [ "$actual" = "$expected" ]; then
+		echo "ok: $label"
 	else
-		echo "::error::Not true: $1 (expected '$2', got '$3')"
+		echo "::error::Not true: $label (expected '$expected', got '$actual')"
 		failed=1
 	fi
 }
@@ -75,41 +81,43 @@ route() {
 stored() {
 	network --url="$1" option list --search='rss_chat_routing*' --field=option_name | sort | paste -sd ' ' -
 }
+plugin_folder() { if [ -e "$site/wp-content/plugins/$slug" ]; then echo there; else echo gone; fi; }
 
 echo "WordPress $(network core version) network"
 no_rule='No site rule matches'
 sends_all='Site includes posts by default'
 
 network --url="$second" plugin activate rss-chat "$slug" --quiet
-same "Activated on one site, it runs there" "$no_rule" "$(route "$second")"
-same "Activated on one site, it stays off the main site" "no column" "$(route "$main")"
+same "Activated on one site, it runs there" "$no_rule" route "$second"
+same "Activated on one site, it stays off the main site" "no column" route "$main"
 
 network --url="$second" plugin deactivate "$slug" rss-chat --quiet
-same "Deactivated, it stops" "no column" "$(route "$second")"
+same "Deactivated, it stops" "no column" route "$second"
 network plugin activate rss-chat "$slug" --network --quiet
-same "Activated for the network, it runs on the main site" "$no_rule" "$(route "$main")"
-same "Activated for the network, it runs on the second site" "$no_rule" "$(route "$second")"
+same "Activated for the network, it runs on the main site" "$no_rule" route "$main"
+same "Activated for the network, it runs on the second site" "$no_rule" route "$second"
 network site create --slug=third --quiet
-same "Activated for the network, it runs on a site added later" "$no_rule" "$(route "$third")"
+same "Activated for the network, it runs on a site added later" "$no_rule" route "$third"
 
 network --url="$second" option update rss_chat_routing '{"send_mode":"opt_out"}' --format=json --quiet
-same "A setting saved on the second site applies there" "$sends_all" "$(route "$second")"
-same "It doesn't change the main site" "$no_rule" "$(route "$main")"
-same "It doesn't change the third site" "$no_rule" "$(route "$third")"
+same "A setting saved on the second site applies there" "$sends_all" route "$second"
+same "It doesn't change the main site" "$no_rule" route "$main"
+same "It doesn't change the third site" "$no_rule" route "$third"
 
 for url in "$main" "$second" "$third"; do
 	network --url="$url" option update rss_chat_routing '{"send_mode":"opt_out"}' --format=json --quiet
 	network --url="$url" option update rss_chat_routing_ability_set_route 1 --quiet
-	same "Before the uninstall, $url stores both settings" "rss_chat_routing rss_chat_routing_ability_set_route" "$(stored "$url")"
+	same "Before the uninstall, $url stores both settings" "rss_chat_routing rss_chat_routing_ability_set_route" stored "$url"
 done
 choice="$(network --url="$second" post create --post_title=Chosen --porcelain)"
 network --url="$second" post meta update "$choice" _rss_chat_routing exclude --quiet
 network plugin deactivate "$slug" --network --quiet
 network plugin uninstall "$slug" --quiet
-same "The uninstall deleted the plugin" "gone" "$([ -e "$site/wp-content/plugins/$slug" ] && echo there || echo gone)"
+same "The uninstall deleted the plugin" "gone" plugin_folder
 for url in "$main" "$second" "$third"; do
-	same "After the uninstall, $url stores no settings" "" "$(stored "$url")"
+	same "After the uninstall, $url still answers" "$url" network --url="$url" option get home
+	same "After the uninstall, $url stores no settings" "" stored "$url"
 done
-same "The choice made for a post stays" "exclude" "$(network --url="$second" post meta get "$choice" _rss_chat_routing)"
+same "The choice made for a post stays" "exclude" network --url="$second" post meta get "$choice" _rss_chat_routing
 
 exit "$failed"
