@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 
 - Deleting the plugin removes its two settings, on every site of a network. The include or exclude
@@ -109,7 +111,9 @@ their links point at commit ranges rather than tag comparisons. [0.3.0] and [0.2
 at a branch tip (neither is tagged yet) rather than a fixed commit, so they keep resolving
 correctly as work continues here.
 
-[Unreleased]: https://github.com/courtneyr-dev/rss-chat-routing/compare/v0.4.0...main
+[Unreleased]: https://github.com/courtneyr-dev/rss-chat-routing/compare/v0.6.0...main
+[0.6.0]: https://github.com/courtneyr-dev/rss-chat-routing/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/courtneyr-dev/rss-chat-routing/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/courtneyr-dev/rss-chat-routing/compare/6d2caf5...v0.4.0
 [0.3.0]: https://github.com/courtneyr-dev/rss-chat-routing/compare/462ff8186c48252a48f704add62accbabf5edc57...feat/send-mode
 [0.2.2]: https://github.com/courtneyr-dev/rss-chat-routing/compare/9deab4c9a66ffaf22b16c79625dd6333d0b9e04b...fix/0.2.2-sanitize-backfeed
