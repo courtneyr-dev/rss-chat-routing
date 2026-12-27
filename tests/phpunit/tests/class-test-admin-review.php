@@ -78,6 +78,26 @@ class Test_Admin_Review extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An RSS Chat with no post type setting always sends Posts, so the preview
+	 * must not ask it for one.
+	 */
+	public function test_an_rss_chat_without_the_post_type_setting_sends_posts() {
+		$old_parent = new class() {};
+		$this->assertTrue( \RSS_Chat_Routing\parent_sends_posts( get_class( $old_parent ) ) );
+	}
+
+	/**
+	 * An RSS Chat with the setting is asked for it, both ways.
+	 */
+	public function test_the_post_type_setting_decides_when_rss_chat_has_one() {
+		update_option( \RSS_Chat\Plugin::OPTION_SETTINGS, array( 'post_types' => array( 'post' ) ) );
+		$this->assertTrue( \RSS_Chat_Routing\parent_sends_posts() );
+
+		update_option( \RSS_Chat\Plugin::OPTION_SETTINGS, array( 'post_types' => array( 'page' ) ) );
+		$this->assertFalse( \RSS_Chat_Routing\parent_sends_posts() );
+	}
+
+	/**
 	 * RSS-02: preview page links use core's 30px pagination buttons.
 	 */
 	public function test_preview_page_links_use_core_pagination_buttons() {

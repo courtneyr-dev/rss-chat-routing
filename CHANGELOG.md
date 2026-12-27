@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adding the permalink to a post on its way to rss.chat no longer stops with a PHP error when the
   request URL has a nested query value. That request now goes through unchanged.
+- The RSS Chat routing preview opens again beside a copy of RSS Chat from before September 21,
+  2026. The page asked for a post type setting those copies don't have, and stopped with a PHP
+  error.
 
 ## [0.5.0] - 2026-12-10
 

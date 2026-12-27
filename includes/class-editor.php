@@ -278,7 +278,7 @@ class Editor {
 				<div class="notice notice-warning inline">
 					<p><?php \esc_html_e( 'RSS Chat is inactive. Delivery is unavailable.', 'rss-chat-routing' ); ?></p>
 				</div>
-			<?php elseif ( ! \in_array( 'post', \RSS_Chat\Plugin::supported_post_types(), true ) || ! \RSS_Chat\Plugin::is_connected() ) : ?>
+			<?php elseif ( ! parent_sends_posts() || ! \RSS_Chat\Plugin::is_connected() ) : ?>
 				<div class="notice notice-warning inline">
 					<p><?php \esc_html_e( 'Delivery requires a connected RSS Chat account and publishing enabled for Posts.', 'rss-chat-routing' ); ?></p>
 				</div>

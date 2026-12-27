@@ -74,6 +74,23 @@ function is_parent_active() {
 }
 
 /**
+ * Whether RSS Chat is set to send Posts.
+ *
+ * RSS Chat added a choice of post types on September 21, 2026, without a new
+ * version number. Copies from before then have no such setting and always send
+ * Posts.
+ *
+ * @param string $parent_class RSS Chat's main class.
+ * @return bool
+ */
+function parent_sends_posts( $parent_class = '\\RSS_Chat\\Plugin' ) {
+	if ( ! \method_exists( $parent_class, 'supported_post_types' ) ) {
+		return true;
+	}
+	return \in_array( 'post', $parent_class::supported_post_types(), true );
+}
+
+/**
  * Tell the admin the parent plugin is missing.
  *
  * @return void
