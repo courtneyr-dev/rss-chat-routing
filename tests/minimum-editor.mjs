@@ -23,11 +23,9 @@ try {
 		await page.goto( site + path );
 		await page.waitForFunction( () => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId() );
 		await page.waitForFunction( () => window.wp.data.select( 'core/editor' ).__unstableIsEditorReady() );
-		await page.evaluate( () => {
-			const { dispatch } = window.wp.data;
-			dispatch( 'core/preferences' ).set( 'core/edit-post', 'welcomeGuide', false );
-			dispatch( 'core/edit-post' ).openGeneralSidebar( 'edit-post/document' );
-		} );
+		await page.evaluate( () =>
+			window.wp.data.dispatch( 'core/edit-post' ).openGeneralSidebar( 'edit-post/document' )
+		);
 		const toggle = page.getByRole( 'button', { name: 'rss.chat', exact: true } );
 		await toggle.waitFor();
 		if ( ( await toggle.getAttribute( 'aria-expanded' ) ) !== 'true' ) {

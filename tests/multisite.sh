@@ -20,7 +20,9 @@ db_host="${5:-localhost}"
 slug=rss-chat-routing
 root="$(cd "$(dirname "$0")/.." && pwd)"
 parent="${RSS_CHAT_DIR:-$root/vendor/wordpress-rss-chat}"
-site="$(mktemp -d)/site"
+work="$(mktemp -d)"
+site="$work/site"
+trap 'rm -rf "$work"' EXIT
 main=http://example.org
 second=http://example.org/second
 third=http://example.org/third

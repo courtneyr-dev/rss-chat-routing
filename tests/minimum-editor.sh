@@ -29,12 +29,13 @@ log="$work/log/debug.log"
 release="${min_wp%.0}"
 [[ "$release" == *.* ]] || release="$min_wp"
 
+# The welcome guide covers the editor on a first visit, so mark it as seen.
 cat > "$work/blueprint.json" <<JSON
 {
 	"steps": [
 		{ "step": "activatePlugin", "pluginPath": "rss-chat/rss-chat.php" },
 		{ "step": "activatePlugin", "pluginPath": "$slug/$slug.php" },
-		{ "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; error_log( 'minimum-editor: log is on' );" }
+		{ "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; update_user_meta( 1, 'wp_persisted_preferences', array( 'core' => array( 'welcomeGuide' => false ), 'core/edit-post' => array( 'welcomeGuide' => false ), '_modified' => '2026-01-01T00:00:00.000Z' ) ); error_log( 'minimum-editor: log is on' );" }
 	]
 }
 JSON
