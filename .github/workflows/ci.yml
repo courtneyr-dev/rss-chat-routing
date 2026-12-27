@@ -224,3 +224,29 @@ jobs:
                   failed = True
           sys.exit(1 if failed else 0)
           PY
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      # Only this job uses them, so the repository needs no package.json.
+      - name: Install the Playground CLI and Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund @wp-playground/cli@3.1.68 playwright@1.66.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Use the panel in the block editor
+        env:
+          RSS_CHAT_DIR: ${{ github.workspace }}/wordpress-rss-chat
+          PLAYGROUND_CLI: ${{ runner.temp }}/tools/node_modules/.bin/wp-playground-cli
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: bash tests/minimum-editor.sh "$MIN_WP" "$MIN_PHP"
+      - name: Download WP-CLI and check it
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/wp" https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
+          echo "be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832  $RUNNER_TEMP/wp" | sha512sum -c -
+          chmod +x "$RUNNER_TEMP/wp"
+      - name: Check the plugin on a multisite network
+        env:
+          RSS_CHAT_DIR: ${{ github.workspace }}/wordpress-rss-chat
+          WP_CLI: ${{ runner.temp }}/wp
+        run: |
+          mysqladmin create network_test --user=root --password=root --host=127.0.0.1 --port=3306 --protocol=tcp
+          bash tests/multisite.sh /tmp/wordpress network_test root root 127.0.0.1:3306
