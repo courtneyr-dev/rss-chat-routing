@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Deleting the plugin removes its two settings, on every site of a network. The include or exclude
   choice on each post stays, and so does the record of what was sent, so installing the plugin
-  again can't send a post twice after a timeout.
+  again can't send a post twice after a timeout. RSS Chat copies from before September 11, 2026
+  don't keep that record.
 - Both abilities declare `open_world` as false: reading or changing a post's route contacts nothing
   outside the site. WordPress 7.3 adds this annotation, and WordPress 7.2 and earlier ignore it.
 
@@ -21,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adding the permalink to a post on its way to rss.chat no longer stops with a PHP error when the
   request URL has a nested query value. That request now goes through unchanged.
-- The RSS Chat routing preview opens again beside a copy of RSS Chat from before September 21,
+- The RSS Chat routing preview now opens beside a copy of RSS Chat from before September 21,
   2026. The page asked for a post type setting those copies don't have, and stopped with a PHP
   error.
 
