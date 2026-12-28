@@ -30,7 +30,7 @@ Each post also gets an **rss.chat** panel in the editor sidebar, where an Includ
 
 ## Requirements
 
-Version 0.4.0 needs WordPress 6.6 or later, PHP 7.4 or later, and the RSS Chat plugin. Post Kinds for IndieWeb and the Webmention plugin are optional. Details: [Compatibility](/rss-chat-routing/reference/compatibility/).
+RSS Chat Routing needs WordPress 6.6 or later, PHP 7.4 or later, and the RSS Chat plugin. Post Kinds for IndieWeb and the Webmention plugin are optional. [Check your copy of RSS Chat before upgrading](/rss-chat-routing/reference/compatibility/#check-your-copy-of-rss-chat).
 
 ## Source code and help
 

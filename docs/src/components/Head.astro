@@ -3,7 +3,11 @@
 // WebSite + software JSON-LD is emitted on the homepage only; every other
 // page keeps the defaults (title, description, canonical, Open Graph).
 import Default from '@astrojs/starlight/components/Head.astro';
+import plugin from '../../../rss-chat-routing.php?raw';
 import meta from '../site-meta.mjs';
+
+const version = plugin.match(/^[ \t]*\*[ \t]+Version:[ \t]+(\S+)/m)?.[1];
+if (!version) throw new Error('Missing Version header in rss-chat-routing.php');
 
 const isHome = Astro.locals.starlightRoute.id === '';
 const homeUrl = `${meta.site}${meta.base}/`;
@@ -25,7 +29,7 @@ const software = meta.wporg
 			name: meta.name,
 			operatingSystem: `WordPress ${meta.requiresWP} or newer`,
 			applicationCategory: 'Plugin',
-			softwareVersion: meta.version,
+			softwareVersion: version,
 			downloadUrl: meta.wporg,
 			url: homeUrl,
 			author: { '@type': 'Person', name: meta.author, url: meta.authorUrl },
@@ -37,7 +41,7 @@ const software = meta.wporg
 			codeRepository: meta.github,
 			programmingLanguage: 'PHP',
 			runtimePlatform: `WordPress ${meta.requiresWP} or newer, PHP ${meta.requiresPHP} or newer`,
-			version: meta.version,
+			version,
 			url: homeUrl,
 			author: { '@type': 'Person', name: meta.author, url: meta.authorUrl },
 		};
