@@ -21,7 +21,7 @@ Two copies of RSS Chat can show the same version number and need different versi
 
 RSS Chat Routing 0.6.0 opens **Posts → RSS Chat routing preview** even on older copies of RSS Chat. The preview tells you which posts match your rules. It can't tell you whether a post arrived.
 
-Look for `rss_chat_post_item` in RSS Chat's `includes/class-syndication.php`. [RSS Chat added this filter on September 11, 2026](https://github.com/pfefferle/wordpress-rss-chat/pull/9). Routing uses it to record a send attempt. Without it, saving a post again after a timeout can send a second copy. Check rss.chat for the post before you save it again or retry.
+Look for `rss_chat_post_item` in RSS Chat's `includes/class-syndication.php`. [RSS Chat added this filter on September 11, 2026](https://github.com/pfefferle/wordpress-rss-chat/pull/9). Routing uses it to record a send attempt. Without it, saving a post again after a timeout can send a second copy. Before you save it again or retry, check for the post on the server listed under **Settings → RSS Chat → Server URL**.
 
 ## Optional plugins
 
