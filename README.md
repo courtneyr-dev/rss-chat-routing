@@ -87,7 +87,9 @@ Nothing to do. The old `format` / `all` / `none` option shape is read in place: 
 
 ## How it works
 
-Where the parent plugin exposes filters (`rss_chat_should_syndicate`, `rss_chat_post_item`, `rss_chat_should_push_comment`, `rss_chat_backfeed_enabled`), this plugin answers them directly. Until those land upstream, stand-ins produce the same result against the stock parent:
+RSS Chat Routing answers `rss_chat_should_syndicate`, `rss_chat_post_item`, `rss_chat_should_push_comment` and `rss_chat_backfeed_enabled` when RSS Chat provides them. Older copies can still route posts, but without `rss_chat_post_item` Routing can't record an attempt. Saving again after a timeout can send a duplicate. [Check your copy of RSS Chat](https://courtneyr-dev.github.io/rss-chat-routing/reference/compatibility/#check-your-copy-of-rss-chat) before upgrading.
+
+The fallback code and Micropub integration work as follows.
 
 - `Router` sits either side of the actions RSS Chat syndicates on and answers `get_post_format()` for that one post, for the length of that one call, via the `get_the_terms` filter. Nothing is stored and nothing is cached wrongly.
 - `Link_Shim` re-issues the parent's own `/newpost` request with the permalink added, only for requests to the configured server, only while a post push is in flight.

@@ -1,6 +1,6 @@
 ---
 title: Compatibility
-description: "What RSS Chat Routing 0.4.0 requires, which plugins it works with, how it treats Games Collector and game activities, and which RSS Chat filters it answers."
+description: "Check the WordPress and PHP requirements for RSS Chat Routing and find out whether your copy of RSS Chat lets it record a send attempt."
 ---
 
 ## Requirements
@@ -9,11 +9,19 @@ description: "What RSS Chat Routing 0.4.0 requires, which plugins it works with,
 |---|---|
 | WordPress | 6.6 or later |
 | PHP | 7.4 or later |
-| [RSS Chat](https://github.com/pfefferle/wordpress-rss-chat) | required; the test suite runs against its `main` branch |
+| [RSS Chat](https://github.com/pfefferle/wordpress-rss-chat) | Required. Check its WordPress requirement too. |
 
 Without RSS Chat active, the settings screen shows a warning and nothing is sent.
 
 The two agent abilities (`get-route`, `set-route`) need the WordPress Abilities API, which ships in WordPress 6.9. On older versions the plugin works as before without them.
+
+## Check your copy of RSS Chat
+
+Two copies of RSS Chat can show the same version number and need different versions of WordPress. Open `rss-chat.php` and check **Requires at least**. The [copy our tests use](https://github.com/pfefferle/wordpress-rss-chat/blob/6c8bf89b8b9b6b0c240753fc2faa0d4cb1b7cdc8/rss-chat.php#L7-L9) needs WordPress 6.4. The [December 13 revision](https://github.com/pfefferle/wordpress-rss-chat/blob/40de90bee49202747ffd13bdf55800a67f3e03e2/rss-chat.php#L7-L9) needs WordPress 7.2. Both say 0.1.0. Your site must meet the requirements of both plugins.
+
+RSS Chat Routing 0.6.0 opens **Posts → RSS Chat routing preview** even on older copies of RSS Chat. The preview tells you which posts match your rules. It can't tell you whether a post arrived.
+
+Look for `rss_chat_post_item` in RSS Chat's `includes/class-syndication.php`. [RSS Chat added this filter on September 11, 2026](https://github.com/pfefferle/wordpress-rss-chat/pull/9). Routing uses it to record a send attempt. Without it, saving a post again after a timeout can send a second copy. Check rss.chat for the post before you save it again or retry.
 
 ## Optional plugins
 
@@ -67,7 +75,7 @@ This plugin defines no actions or filters of its own. It answers four of RSS Cha
 | `rss_chat_should_push_comment` | False for comments that arrived from another network |
 | `rss_chat_backfeed_enabled` | False unless the reply mode is **Imported comments (legacy)** |
 
-These filters are in RSS Chat's `main` branch since 2026-09-11. For an older copy of RSS Chat without them, the plugin includes stand-ins that produce the same results; the [README](https://github.com/courtneyr-dev/rss-chat-routing#how-it-works) describes how they work.
+On older copies of RSS Chat, [the fallback code](https://github.com/courtneyr-dev/rss-chat-routing#how-it-works) can still apply routing rules and add the permalink. It can't record an attempt without `rss_chat_post_item`.
 
 ## Removing the plugin
 
@@ -83,6 +91,6 @@ Deleting the plugin on the Plugins screen removes its two settings. On a network
 | `_rss_chat_routing_receipts` post meta | When a post was sent and how the send ended | Kept |
 | `rss_chat_routing_claim_*` options | One marker per post that was sent or may have been sent | Kept |
 
-The last two stop a post from being sent twice. If rss.chat doesn't answer in time, nobody knows whether the post arrived, so the marker holds it back, even after you install the plugin again. The marker only works while RSS Chat Routing is active: on its own, RSS Chat sends a published chat-format post on any save unless the post has an rss.chat ID, and a send that timed out leaves no ID, so editing that post could send it again.
+When RSS Chat provides `rss_chat_post_item`, Routing keeps a marker even if the request times out. The marker survives a reinstall. It prevents another attempt only while Routing is active. With Routing off, RSS Chat can send a published chat-format post again on save if the timeout left it without an rss.chat ID.
 
 Data that belongs to the RSS Chat plugin, such as your rss.chat account, isn't touched.
