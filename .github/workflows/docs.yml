@@ -2,10 +2,10 @@ name: Docs
 
 on:
   pull_request:
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', '.github/workflows/docs.yml', 'rss-chat-routing.php']
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', '.github/workflows/docs.yml', 'rss-chat-routing.php']
   workflow_dispatch:
 
 env:
