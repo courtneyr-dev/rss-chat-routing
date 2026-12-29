@@ -20,4 +20,11 @@ Read the documentation: https://courtneyr-dev.github.io/rss-chat-routing/
 
 == Changelog ==
 
-See CHANGELOG.md, which ships with the plugin.
+### 0.6.0
+
+* **Routing preview.** Open Posts → RSS Chat routing preview even if your copy of RSS Chat predates September 21, 2026. [Check which features your version supports](https://courtneyr-dev.github.io/rss-chat-routing/reference/compatibility/#check-your-copy-of-rss-chat).
+* **Permalinks.** If a request has a nested query value, the plugin now leaves it unchanged. Adding a link back to the post used to stop with a PHP error.
+* **Plugin removal.** Deleting the plugin removes its two settings on every site. Each post keeps its routing choice and any record of a previous send. Copies of RSS Chat from before September 11, 2026 don’t keep that record.
+* **Developer tools.** Both routing abilities declare that they work within the site. WordPress 7.2 and earlier ignore this annotation.
+
+[Full RSS Chat Routing changelog](https://github.com/courtneyr-dev/rss-chat-routing/blob/main/CHANGELOG.md)
