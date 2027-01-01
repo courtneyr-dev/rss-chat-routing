@@ -2,6 +2,10 @@
 
 Chooses which posts go to [rss.chat](https://rss.chat) (opt in, opt out, by post format and Post Kind, or ask on every post) and brings replies home as real, verified Webmentions.
 
+## First check
+
+Activate RSS Chat and RSS Chat Routing. Open **Posts → RSS Chat routing preview**. Check one included post and one excluded post before you change a rule.
+
 ## Documentation
 
 The full docs live at **[courtneyr-dev.github.io/rss-chat-routing](https://courtneyr-dev.github.io/rss-chat-routing/)**:
